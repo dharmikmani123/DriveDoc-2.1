@@ -1,0 +1,225 @@
+.dd-loc {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.78fr) 1.35fr;
+  background: #fff;
+  color: #112e33;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px #173b4312;
+  border: 1px solid #dce7e4;
+  font:
+    16px/1.5 system-ui,
+    'Noto Sans Telugu',
+    'Noto Sans Tamil',
+    sans-serif;
+}
+.dd-loc * {
+  box-sizing: border-box;
+}
+.dd-loc [hidden] {
+  display: none !important;
+}
+.dd-loc .dd-pane {
+  padding: clamp(20px, 3.1vw, 38px);
+}
+.dd-loc h2 {
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin: 0;
+}
+.dd-loc p {
+  margin: 10px 0 20px;
+  color: #4c656a;
+}
+.dd-loc button,
+.dd-loc input {
+  font: inherit;
+  color: inherit;
+  padding: 10px 16px;
+  background: #fff;
+  border: 1px solid #b5c8c6;
+  border-radius: 10px;
+  min-height: 46px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+.dd-loc button:hover {
+  background: #e1f6ee;
+}
+.dd-loc button.dd-main {
+  color: #fff;
+  background: #096759;
+  border-color: #096759;
+}
+.dd-loc button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.dd-loc .dd-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dd-loc .dd-read {
+  margin: 22px 0 12px;
+  background: #edf6f3;
+  padding: 14px 16px;
+  border-radius: 12px;
+  color: #14534b;
+  line-height: 1.6;
+}
+.dd-loc output {
+  display: block;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.dd-loc details {
+  margin: 10px 0 18px;
+}
+.dd-loc summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.dd-loc input {
+  width: 100%;
+  cursor: text;
+  margin: 6px 0;
+}
+.dd-loc .dd-note {
+  font-size: 13px;
+  margin: 20px 0 0;
+}
+.dd-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dd-frame {
+  position: relative;
+  flex: 1;
+  min-height: 370px;
+  isolation: isolate;
+  background-color: #d8ebe5;
+  background-image:
+    linear-gradient(40deg, transparent 47%, #ffffff99 48%, #ffffff99 50%, transparent 51%),
+    linear-gradient(-35deg, transparent 46%, #fff6 47%, #fff6 50%, transparent 51%);
+  background-size:
+    136px 144px,
+    192px 180px;
+}
+.dd-canvas,
+.dd-start {
+  position: absolute;
+  inset: 0;
+}
+.dd-start {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #184e48;
+  pointer-events: none;
+}
+.dd-start span {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #0a6558;
+  color: #f9feeb;
+  font-size: 56px;
+  box-shadow: 0 0 0 14px #0a655820;
+}
+.dd-tile,
+.dd-results:not(:empty) {
+  padding: 12px 20px;
+  font-size: 14px;
+}
+.dd-tile {
+  background: #fff2d9;
+  color: #713710;
+}
+.dd-loc ol {
+  padding: 0 18px;
+  list-style: none;
+  overflow: auto;
+  margin: 0;
+  max-height: 175px;
+}
+.dd-loc li button {
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+}
+.dd-loc #dbad {
+  color: #93271a;
+}
+@media (max-width: 760px) {
+  .dd-loc {
+    grid-template-columns: 100%;
+  }
+  .dd-frame {
+    min-height: 330px;
+  }
+  .dd-loc input {
+    font-size: 16px;
+  }
+}
+
+.dd-loc {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+  font-family: inherit;
+}
+.dd-loc p {
+  color: var(--sub);
+}
+.dd-loc button,
+.dd-loc input {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.dd-loc button:hover {
+  background: var(--line);
+  transform: none;
+}
+.dd-loc button.dd-main {
+  color: #081b23;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.dd-loc .dd-read {
+  background: var(--bg);
+  color: var(--teal);
+}
+.dd-loc .dd-tile [role='alert'] {
+  color: #703700;
+}
+.dd-loc #dbad {
+  color: #ffad9c;
+}
+.day .dd-loc #dbad {
+  color: #93271a;
+}
+.dd-loc .dd-canvas {
+  color-scheme: light;
+  color: #10202b;
+}
+.dd-loc .dd-pane {
+  min-width: 0;
+}
+.dd-start b {
+  text-align: center;
+  padding: 0 14px;
+}
+.dd-loc :is(input, button) {
+  min-width: 0;
+}
+.dd-loc :is(.dd-canvas, .dd-frame) {
+  overflow-wrap: normal;
+}

@@ -1,0 +1,12 @@
+**
+!package*.json
+!apps/
+!apps/**
+!scripts/
+!scripts/**
+!packages/
+!packages/**
+!vite.config.ts
+!tsconfig.json
+!server.js
+!view-messages.js

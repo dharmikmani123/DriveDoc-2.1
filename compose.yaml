@@ -1,0 +1,28 @@
+services:
+  db:
+    image: mongo:8.0
+    volumes:
+      - mongodb:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  demo:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DRIVEDOC_URI: mongodb://db:27017/drivedoc_demo
+      ORIGIN: http://localhost:3000
+      DEMO: "true"
+      ENABLE_AI: "false"
+    volumes:
+      - private:/private
+    command: ["sh","-c","node .server/scripts/demo.js seed && exec node server.js"]
+volumes:
+  mongodb:
+  private:

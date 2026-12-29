@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Roadside help · DriveDoc</title>
+    <link href="/help.css" rel="stylesheet" />
+    <link rel="icon" href="/mark.svg" />
+    <script defer src="/help.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/mark.svg" width="34" alt="" /> DriveDoc</a
+      ><select id="lang" hidden>
+        <option value="en">English</option>
+        <option value="ta">தமிழ்</option>
+        <option value="te">తెలుగు</option>
+      </select>
+    </header>
+    <main>
+      <h1 data-t="title">Roadside help</h1>
+      <p data-t="intro">
+        For a stopped driver or passenger in India. Tap a number to open your phone dialler. A
+        connection depends on phone service.
+      </p>
+      <section>
+        <a class="danger" href="tel:112"
+          ><b>112</b
+          ><span data-t="urgent">Immediate danger · Medical, fire or police emergency</span></a
+        >
+        <a href="tel:1033"
+          ><b>1033</b
+          ><span data-t="highway">Roadside assistance on National Highways under NHAI</span></a
+        >
+      </section>
+      <p data-t="note">DriveDoc is independent. Opening the dialler does not confirm assistance.</p>
+      <article hidden>
+        <h2 data-t="location">Describe your location</h2>
+        <p data-t="local">
+          Your card stays on this page until you copy or share it. Closing the page clears it.
+        </p>
+        <button id="gps" data-t="gps">Use my location</button>
+        <button id="clear" data-t="clear">Clear GPS</button>
+        <p id="feedback" role="status"></p>
+        <div id="fields"></div>
+        <h2 data-t="preview">Location card</h2>
+        <textarea readonly rows="6" aria-label="Location card"></textarea>
+        <p id="sent" data-t="unsent">Unsent · No request has been sent</p>
+        <button id="copy" data-t="copy">Copy card</button>
+        <button id="share" data-t="share">Share card</button>
+        <p role="status" id="result"></p>
+        <small data-t="review"></small>
+      </article>
+      <noscript
+        >Describe a nearby landmark, road number and direction of travel to the call handler.</noscript
+      >
+    </main>
+  </body>
+</html>

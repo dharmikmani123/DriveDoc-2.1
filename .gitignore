@@ -1,0 +1,41 @@
+# Secrets and local credentials. Only the root template is shareable.
+.env*
+!/.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+
+# Private data and superseded application files
+.data/
+.legacy/
+/public/
+uploads/
+backups/
+*.dump
+*.bson
+*.sqlite*
+
+# Installed dependencies, generated files and test artifacts
+node_modules/
+dist/
+.server/
+.work/
+.cache/
+.vite/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.tsbuildinfo
+*.log
+
+# Machine-specific files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
