@@ -1,7 +1,8 @@
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { Router } from 'express'
 import { z } from 'zod'
-import { Case, Message, User, FileRecord } from './models'
+import { pool, transaction, incident } from './models'
+import type { PoolClient } from 'pg'
 import {
   type Actor,
   type Incident,
@@ -18,20 +19,17 @@ export function ensure(value: unknown, status = 403, message = 'Access denied'):
   if (!value) throw Object.assign(new Error(message), { status, public: true })
 }
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
-export async function eligible(routing = true) {
-  const users = await User.find({
-    role: 'responder',
-    available: true,
-    demo: true,
-    area: 'ECR',
-    skills: 'Flat tyre',
-    point: {
-      $near: {
-        $geometry: { type: 'Point', coordinates: incidentLocation.coordinates },
-        $maxDistance: 10000,
-      },
-    },
-  }).lean()
+export async function eligible(routing = true, db: PoolClient | typeof pool = pool) {
+  const [lng, lat] = incidentLocation.coordinates
+  const { rows: users } = await db.query<{ username: string }>(
+    `
+ SELECT username FROM drivedoc.users
+ WHERE role='responder' AND available AND demo AND area='ECR' AND 'Flat tyre'=ANY(skills)
+ AND lat IS NOT NULL AND lng IS NOT NULL
+ AND power(sin(radians(lat-$1)/2),2)+cos(radians($1))*cos(radians(lat))*power(sin(radians(lng-$2)/2),2)
+ <= power(sin(10.0/(2*6371)),2)`,
+    [lat, lng],
+  )
   return users
     .flatMap((u) => approaches.filter((a) => a.id === u.username))
     .map((a) => ({ ...a, minutes: routing ? a.minutes : undefined }))
@@ -47,8 +45,8 @@ export function fullAccess(c: Incident, u: Actor) {
         : c.assigned === u.username)
   )
 }
-export async function getCase(caseId: string, u: Actor) {
-  const c = await Case.findById(id.parse(caseId)).lean()
+export async function getCase(caseId: string, u: Actor, db?: PoolClient) {
+  const c = await incident(id.parse(caseId), db)
   ensure(c, 404, 'Case missing')
   ensure(fullAccess(c, u))
   return c
@@ -112,171 +110,186 @@ export async function snapshot(c: Incident, u: Actor, options?: Incident['option
   }
 }
 export async function change(caseId: string, u: Actor, input: unknown) {
-  const { version, action, targets, reason } = eventInput.parse(input)
-  const c = await Case.findById(id.parse(caseId)).lean()
-  ensure(c && u.demo)
-  const now = Date.now()
-  const claim = action === 'accept' || action === 'decline'
-  if (claim) ensure(u.role === 'responder')
-  else ensure(fullAccess(c, u))
-  ensure(c.version === version && !terminal.includes(c.status), 409, 'Case changed. Refresh the queue.')
-  const patch: Partial<Incident> = { updated: now }
-  const requireRole = (role: string, ...states: Status[]) => {
-    ensure(u.role === role)
-    ensure(states.includes(c.status), 409, 'Action unavailable')
-  }
-  const clear = () => Object.assign(patch, { targets: [], deadline: 0, assigned: '' })
-  switch (action) {
-    case 'correct':
-      requireRole('driver', 'received', 'review', 'offered')
-      clear()
-      patch.status = c.status === 'received' ? 'received' : 'review'
-      patch.corrected = true
-      patch.captured = now
-      patch.location = incidentLocation
-      break
-    case 'review':
-      requireRole('operator', 'received')
-      patch.owner = u.username
-      patch.status = 'review'
-      break
-    case 'offer': {
-      requireRole('operator', 'review')
-      ensure(c.corrected && now - c.captured < 900000, 409, 'Ask driver to reconfirm location')
-      const ready = await eligible()
-      ensure(
-        targets.length && targets.every((t) => ready.some((r) => r.id === t)),
-        409,
-        'Check responder availability',
-      )
-      patch.targets = [...new Set(targets)]
-      patch.deadline = now + 300000
-      patch.status = 'offered'
-      break
+  return transaction(async (db) => {
+    const { version, action, targets, reason } = eventInput.parse(input)
+    const c = await incident(id.parse(caseId), db)
+    ensure(c && u.demo)
+    const now = Date.now()
+    const claim = action === 'accept' || action === 'decline'
+    if (claim) ensure(u.role === 'responder')
+    else ensure(fullAccess(c, u))
+    ensure(
+      c.version === version && !terminal.includes(c.status),
+      409,
+      'Case changed. Refresh the queue.',
+    )
+    const patch: Partial<Incident> = { updated: now }
+    const requireRole = (role: string, ...states: Status[]) => {
+      ensure(u.role === role)
+      ensure(states.includes(c.status), 409, 'Action unavailable')
     }
-    case 'accept':
-    case 'decline':
-      requireRole('responder', 'offered')
-      ensure(c.targets.includes(u.username) && c.deadline! > now, 409, 'Offer closed')
-      if (action === 'accept') {
-        ensure(
-          (await eligible()).some((r) => r.id === u.username),
-          409,
-          'Responder unavailable',
-        )
+    const clear = () => Object.assign(patch, { targets: [], deadline: 0, assigned: '' })
+    switch (action) {
+      case 'correct':
+        requireRole('driver', 'received', 'review', 'offered')
         clear()
-        patch.assigned = u.username
-        patch.status = 'accepted'
-      } else {
-        patch.targets = c.targets.filter((t) => t !== u.username)
-        patch.status = patch.targets.length ? 'offered' : 'review'
-        if (!patch.targets.length) patch.deadline = 0
+        patch.status = c.status === 'received' ? 'received' : 'review'
+        patch.corrected = true
+        patch.captured = now
+        patch.location = incidentLocation
+        break
+      case 'review':
+        requireRole('operator', 'received')
+        patch.owner = u.username
+        patch.status = 'review'
+        break
+      case 'offer': {
+        requireRole('operator', 'review')
+        ensure(c.corrected && now - c.captured < 900000, 409, 'Ask driver to reconfirm location')
+        const ready = await eligible(true, db)
+        ensure(
+          targets.length && targets.every((t) => ready.some((r) => r.id === t)),
+          409,
+          'Check responder availability',
+        )
+        patch.targets = [...new Set(targets)]
+        patch.deadline = now + 300000
+        patch.status = 'offered'
+        break
       }
-      break
-    case 'expire':
-      requireRole('operator', 'offered')
-      ensure(now >= c.deadline!, 409, 'Offer still active')
-      clear()
-      patch.status = 'review'
-      break
-    case 'reassign':
-      requireRole('operator', 'accepted', 'travel', 'offered')
-      clear()
-      patch.status = 'review'
-      break
-    case 'depart':
-      requireRole('responder', 'accepted')
-      patch.status = 'travel'
-      break
-    case 'arrive':
-      requireRole('responder', 'travel')
-      patch.status = 'arrived'
-      break
-    case 'resolve':
-      requireRole('responder', 'arrived')
-      patch.status = 'resolved'
-      break
-    case 'cancel':
-      requireRole('driver', 'received', 'review', 'offered', 'accepted', 'travel')
-      clear()
-      patch.status = 'cancelled'
-      break
-    case 'unavailable':
-      requireRole('operator', 'review', 'offered')
-      clear()
-      patch.status = 'unavailable'
-      break
-  }
-  if (['resolve', 'cancel', 'unavailable', 'reassign', 'decline'].includes(action))
-    ensure(reason, 400, 'Add a reason or outcome')
-  const result = await Case.findOneAndUpdate(
-    {
-      _id: caseId,
-      status: c.status,
+      case 'accept':
+      case 'decline':
+        requireRole('responder', 'offered')
+        ensure(c.targets.includes(u.username) && c.deadline! > now, 409, 'Offer closed')
+        if (action === 'accept') {
+          ensure(
+            (await eligible(true, db)).some((r) => r.id === u.username),
+            409,
+            'Responder unavailable',
+          )
+          clear()
+          patch.assigned = u.username
+          patch.status = 'accepted'
+        } else {
+          patch.targets = c.targets.filter((t) => t !== u.username)
+          patch.status = patch.targets.length ? 'offered' : 'review'
+          if (!patch.targets.length) patch.deadline = 0
+        }
+        break
+      case 'expire':
+        requireRole('operator', 'offered')
+        ensure(now >= c.deadline!, 409, 'Offer still active')
+        clear()
+        patch.status = 'review'
+        break
+      case 'reassign':
+        requireRole('operator', 'accepted', 'travel', 'offered')
+        clear()
+        patch.status = 'review'
+        break
+      case 'depart':
+        requireRole('responder', 'accepted')
+        patch.status = 'travel'
+        break
+      case 'arrive':
+        requireRole('responder', 'travel')
+        patch.status = 'arrived'
+        break
+      case 'resolve':
+        requireRole('responder', 'arrived')
+        patch.status = 'resolved'
+        break
+      case 'cancel':
+        requireRole('driver', 'received', 'review', 'offered', 'accepted', 'travel')
+        clear()
+        patch.status = 'cancelled'
+        break
+      case 'unavailable':
+        requireRole('operator', 'review', 'offered')
+        clear()
+        patch.status = 'unavailable'
+        break
+    }
+    if (['resolve', 'cancel', 'unavailable', 'reassign', 'decline'].includes(action))
+      ensure(reason, 400, 'Add a reason or outcome')
+    const next = {
+      ...c,
+      ...patch,
+      version: version + 1,
+      history: [
+        ...c.history,
+        { at: now, actor: u.username, action, status: patch.status!, reason },
+      ].slice(-100),
+    }
+    const result = await db.query('UPDATE drivedoc.incidents SET state=$1 WHERE id=$2 AND version=$3', [
+      next,
+      caseId,
       version,
-      ...(claim ? { targets: u.username, deadline: { $gt: Date.now() } } : {}),
-    },
-    {
-      $set: patch,
-      $inc: { version: 1 },
-      $push: {
-        history: {
-          $each: [{ at: now, actor: u.username, action, status: patch.status, reason }],
-          $slice: -100,
-        },
-      },
-    },
-    { returnDocument: 'after' },
-  ).lean()
-  ensure(result, 409, 'Already updated. Refresh for the latest state.')
-  return result
+    ])
+    ensure(result.rowCount, 409, 'Already updated. Refresh for the latest state.')
+    return next
+  })
 }
+const messageFields = 'mid,sender,text,at::float8 AS at,seq,attachment,filename'
 export async function postChat(caseId: string, u: Actor, data: unknown) {
   const { mid, text, attachment } = chatInput.parse(data)
-  const c = await getCase(caseId, u)
-  ensure(!terminal.includes(c.status), 409, 'Case closed')
-  const file = attachment
-    ? await FileRecord.findOne({ _id: attachment, driver: u.username, caseId, quarantine: false })
-    : null
-  if (attachment) ensure(file)
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const old = await Message.findOne({ caseId, mid })
+  return transaction(async (db) => {
+    const c = await getCase(caseId, u, db)
+    ensure(!terminal.includes(c.status), 409, 'Case closed')
+    const old = (
+      await db.query(
+        'SELECT ' + messageFields + ' FROM drivedoc.messages WHERE case_id=$1 AND mid=$2',
+        [caseId, mid],
+      )
+    ).rows[0]
     if (old) {
       ensure(
-        old.sender === u.username && old.text === text && old.attachment === attachment,
+        old.sender === u.username && old.text === text && (old.attachment ?? undefined) === attachment,
         409,
         'Duplicate message ID',
       )
       return old
     }
-    const last = await Message.findOne({ caseId }).sort({ seq: -1 })
-    try {
-      return await Message.create({
-        caseId,
-        mid,
-        sender: u.username,
-        text,
-        attachment,
-        filename: file?.filename,
-        seq: (last?.seq || 0) + 1,
-        at: Date.now(),
-      })
-    } catch (e) {
-      if ((e as { code: number }).code !== 11000) throw e
-    }
-  }
-  throw Object.assign(Error(), { status: 409 })
+    const file = attachment
+      ? (
+          await db.query(
+            'SELECT filename FROM drivedoc.files WHERE _id=$1 AND driver=$2 AND case_id=$3 AND NOT quarantine FOR SHARE',
+            [attachment, u.username, caseId],
+          )
+        ).rows[0]
+      : null
+    if (attachment) ensure(file)
+    // The incident lock serializes sequence allocation and case closure.
+    return (
+      await db.query(
+        `INSERT INTO drivedoc.messages(case_id,mid,sender,text,at,attachment,filename,seq)
+ SELECT $1,$2,$3,$4,$5,$6,$7,coalesce(max(seq),0)+1 FROM drivedoc.messages WHERE case_id=$1 RETURNING ` +
+          messageFields,
+        [caseId, mid, u.username, text, Date.now(), attachment, file?.filename],
+      )
+    ).rows[0]
+  })
 }
-export const replay = (caseId: string, cursor: number) =>
-  Message.find({ caseId, seq: { $gt: cursor } })
-    .sort({ seq: 1 })
-    .limit(40)
-    .lean()
+export async function replay(caseId: string, cursor: number) {
+  return (
+    await pool.query(
+      'SELECT ' +
+        messageFields +
+        ' FROM drivedoc.messages WHERE case_id=$1 AND seq>$2 ORDER BY seq LIMIT 40',
+      [caseId, cursor],
+    )
+  ).rows
+}
 export async function shared(token: string) {
   ensure(/^[a-f0-9]{48}$/.test(token), 404, 'Link unavailable')
-  const c = await Case.findOne({ share: digest(token), until: { $gt: Date.now() } })
+  const c = (
+    await pool.query(
+      'SELECT status,updated::float8 AS updated,share_until::float8 AS until FROM drivedoc.incidents WHERE share=$1 AND share_until>$2',
+      [digest(token), Date.now()],
+    )
+  ).rows[0]
   ensure(c, 404, 'Expired or revoked link')
-  return { status: c.status, updated: c.updated, until: c.until }
+  return c
 }
 export function incidentRoutes(notify: (caseId: string) => void) {
   const api = Router()
@@ -286,21 +299,18 @@ export function incidentRoutes(notify: (caseId: string) => void) {
   })
   api.get('/', async (req, res) => {
     const u = req.session.actor!
-    const filter =
-      u.role === 'driver'
-        ? { driver: u.username }
-        : u.role === 'operator'
-          ? { $or: [{ owner: { $exists: false } }, { owner: u.username }] }
-          : {
-              $or: [
-                { assigned: u.username },
-                { targets: u.username, status: 'offered' as const, deadline: { $gt: Date.now() } },
-              ],
-            }
-    const rows = await Case.find(filter).sort({ updated: -1 }).limit(100).lean()
+    const { rows } = await pool.query<{ state: Incident }>(
+      `SELECT state FROM drivedoc.incidents WHERE
+ ($1='driver' AND driver=$2) OR
+ ($1='operator' AND (state->>'owner' IS NULL OR state->>'owner'=$2)) OR
+ ($1='responder' AND (state->>'assigned'=$2 OR
+ (status='offered' AND (state->'targets') ? $2 AND (state->>'deadline')::bigint>$3)))
+ ORDER BY updated DESC LIMIT 100`,
+      [u.role, u.username, Date.now()],
+    )
     const options =
       u.role === 'operator' ? await eligible(process.env.DEMO_ROUTING !== 'off') : undefined
-    res.json(await Promise.all(rows.map((c) => snapshot(c, u, options))))
+    res.json(await Promise.all(rows.map(({ state }) => snapshot(state, u, options))))
   })
   api.post('/', async (req, res) => {
     const u = req.session.actor!
@@ -309,46 +319,50 @@ export function incidentRoutes(notify: (caseId: string) => void) {
     const data = startInput.parse(req.body)
     const payload = digest(JSON.stringify(data))
     const driver = u.username
-    let c = await Case.findOne({ key, driver }).lean()
-    if (!c) {
+    const c = await transaction(async (db) => {
+      const lookup = async () =>
+        (
+          await db.query<{ payload: string; state: Incident }>(
+            'SELECT payload,state FROM drivedoc.incidents WHERE driver=$1 AND request_key=$2',
+            [driver, key],
+          )
+        ).rows[0]
+      const existing = await lookup()
+      if (existing) return existing
       const now = Date.now()
       ensure(
         now - data.captured < 900000 && data.captured <= now + 30000,
         409,
         'Refresh the sample location',
       )
-      try {
-        c = (
-          await Case.create({
-            _id: randomUUID(),
-            key,
-            driver,
-            payload,
-            issue: 'Flat tyre',
-            vehicle: 'Silver hatchback',
-            summary: data.summary,
-            captured: data.captured,
-            corrected: false,
-            location: {
-              ...incidentLocation,
-              landmark: 'Water tower',
-              direction: 'Carriageway unknown',
-            },
-            status: 'received',
-            created: now,
-            updated: now,
-            version: 0,
-            targets: [],
-            history: [{ actor: driver, at: now, action: 'submit', status: 'received', reason: '' }],
-          })
-        ).toObject()
-      } catch (e) {
-        if ((e as { code: number }).code !== 11000) throw e
-        c = await Case.findOne({ key, driver }).lean()
+      const state: Incident = {
+        _id: randomUUID(),
+        driver,
+        issue: 'Flat tyre',
+        vehicle: 'Silver hatchback',
+        summary: data.summary,
+        captured: data.captured,
+        corrected: false,
+        location: {
+          ...incidentLocation,
+          landmark: 'Water tower',
+          direction: 'Carriageway unknown',
+        },
+        status: 'received',
+        created: now,
+        updated: now,
+        version: 0,
+        targets: [],
+        history: [{ actor: driver, at: now, action: 'submit', status: 'received', reason: '' }],
       }
-    }
+      await db.query(
+        'INSERT INTO drivedoc.incidents(id,driver,request_key,payload,state) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(driver,request_key) DO NOTHING',
+        [state._id, driver, key, payload, state],
+      )
+      return lookup()
+    })
     ensure(c?.payload === payload, 409, 'Request key reused with different details')
-    res.json(await snapshot(c, u))
+    res.json(await snapshot(c.state, u))
   })
   api.get('/:id', async (req, res) =>
     res.json(await snapshot(await getCase(req.params.id, req.session.actor!), req.session.actor!)),
@@ -392,9 +406,9 @@ export function incidentRoutes(notify: (caseId: string) => void) {
     ensure(c.driver === req.session.actor!.username)
     const token = randomBytes(24).toString('hex')
     const revoke = z.boolean().parse(req.body.revoke)
-    await Case.updateOne(
-      { _id: c._id },
-      { share: revoke ? '' : digest(token), until: revoke ? 0 : Date.now() + 600000 },
+    await pool.query(
+      'UPDATE drivedoc.incidents SET share=$1,share_until=$2 WHERE id=$3 AND driver=$4',
+      [revoke ? null : digest(token), revoke ? null : Date.now() + 600000, c._id, c.driver],
     )
     res.json({ token: revoke ? '' : token })
   })

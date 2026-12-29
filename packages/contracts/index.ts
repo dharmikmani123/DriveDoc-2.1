@@ -65,18 +65,35 @@ export const authInput = z
   })
   .strict()
 export const vehicleInput = z
-  .object({ name: z.string().trim().min(2).max(60), fuel: z.enum(['Petrol', 'Diesel', 'Electric']) })
+  .object({
+    name: z.string().trim().min(2).max(60),
+    fuel: z.enum(['Petrol', 'Diesel', 'Electric']),
+  })
   .strict()
 export const analysisSchema = z.object({
-  observation: z.string().max(500),
-  uncertainty: z.string().max(300),
-  question: z.string().max(200),
-  summary: z.string().max(180),
+  observation: z.string().trim().min(1).max(500),
+  uncertainty: z.string().trim().min(1).max(300),
+  question: z.string().trim().min(1).max(200),
+  summary: z.string().trim().min(1).max(180),
 })
-export const isRisk = (text: string) =>
-  /smok|fire|flame|injur|hurt|brak|leak|high[ -]?voltage|spark|burn|bleed|shock|crash|புகை|தீ|காயம்|பிரேக்|கசிவு|விபத்து|மின்சாரம்|పొగ|మంట|గాయం|బ్రేక్|లీక్|ప్రమాదం|షాక్/i.test(
-    text,
+export const spannerUrgencies = ['inspection', 'roadside', 'emergency'] as const
+export type SpannerResult =
+  { risk: true } | (z.infer<typeof analysisSchema> & { urgency: 'inspection' | 'roadside' })
+
+export function isRisk(text: string) {
+  // Exclude only local tyre-air phrases. A second hazard in the same report still wins.
+  const report = text
+    .replace(
+      /\b(?:tyre|tire)\s+(?:is\s+)?(?:air\s+)?leak(?:s|ing|age)?\b(?!\s+(?:fuel|petrol|diesel|oil|gas|fluid))/gi,
+      ' ',
+    )
+    .replace(/\b(?:air\s+leak(?:s|ing|age)?|leak(?:s|ing)?\s+air)\b/gi, ' ')
+    .replace(/(?:டயரில்?\s*)?காற்று\s*கசிவு|గాలి\s*లీక్/gu, ' ')
+    .replace(/\b(?:no|without)\s+(?:injur(?:y|ies)|smoke|fire)\b/gi, ' ')
+  return /\b(?:smok(?:e|ing|y)|fires?|flames?|injur\w*|hurt|brak\w*|leak\w*|high[ -]?voltage|sparks?|sparking|burn\w*|bleed\w*|shock|crash\w*|(?:stuck|stranded|stopped) (?:in|on) (?:a |the )?(?:live |active |traffic )lane)\b|புகை|தீ|காயம்|பிரேக்|கசிவு|விபத்து|மின்சாரம்|పొగ|మంట|గాయం|బ్రేక్|లీక్|ప్రమాదం|షాక్/i.test(
+    report,
   )
+}
 export const incidentLocation = {
   road: 'East Coast Road · KM 56',
   landmark: 'Blue water tower',

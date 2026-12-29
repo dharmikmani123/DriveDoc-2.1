@@ -4,11 +4,12 @@ export const valid = (lat, lng) =>
   Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
 export function parsePoint(input) {
   const parts = input.trim().split(/\s*,\s*/)
-  if (parts.length !== 2 || !parts.every((x) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x))) return null
+  if (parts.length !== 2 || !parts.every((x) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(x)))
+    return null
   const [lat, lng] = parts.map(Number)
   return valid(lat, lng) ? { lat, lng } : null
 }
-export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}) {
+export function mountLocation(root, L, { lang = 'en', nearby, onChange = () => {} } = {}) {
   root.classList.add('dd-loc')
   root.innerHTML = `
    <div class="dd-pane">
@@ -19,7 +20,18 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     <button type="button" id="dstops" data-t="search" disabled></button>
     <p class="dd-note" data-t="consent"></p>
    </div>
-   <div class="dd-right"><div class="dd-frame"><div class="dd-canvas"></div><div class="dd-start"><span aria-hidden="true">⌖</span><b data-t="mapLabel"></b></div></div>
+   <div class="dd-right"><div class="dd-frame"><div class="dd-canvas"></div>
+    <button type="button" id="dpick" data-t="pick" hidden></button>
+    <div class="dd-picker" hidden>
+      <span class="dd-target" aria-hidden="true"></span>
+      <div class="dd-pickbar">
+        <span data-t="pickHint"></span>
+        <output id="dpreview"></output>
+        <button type="button" id="dconfirm" class="dd-main" data-t="confirmSource"></button>
+        <button type="button" id="dcancel" data-t="cancelPin"></button>
+      </div>
+    </div>
+    <div class="dd-start"><span aria-hidden="true">⌖</span><b data-t="mapLabel"></b></div></div>
    <div class="dd-tile" hidden><span role="alert" data-t="offline"></span> <button type="button" data-t="retry"></button></div>
    <div class="dd-results" role="status"></div><ol></ol></div>`
   const q = (x) => root.querySelector(x),
@@ -33,8 +45,11 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     watch = null,
     generation = 0,
     dead = false,
-    follow = true
+    follow = true,
+    picking = false,
+    centering = false
   let routeLayer,
+    roadPois,
     searchTime = 0
   let error = false,
     bad = false,
@@ -117,13 +132,47 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
         interactive: false,
       }).addTo(map)
     dot.bringToFront()
-    if (follow) map.setView(xy, Math.max(15, map.getZoom()), { animate: false })
+    if (follow && !picking) {
+      centering = true
+      try {
+        map.setView(xy, Math.max(15, map.getZoom()), { animate: false })
+      } finally {
+        centering = false
+      }
+    }
+  }
+  // Map navigation is read-only. Only the confirmation button commits a source.
+  function preview() {
+    if (!picking) return
+    const { lat, lng } = map.getCenter().wrap()
+    q('#dpreview').textContent = lat.toFixed(5) + ', ' + lng.toFixed(5)
+  }
+  function pick(active) {
+    picking = active
+    q('#dpick').hidden = !map || picking
+    q('.dd-picker').hidden = !picking
+    if (picking) {
+      follow = false
+      preview()
+      q('.dd-canvas').focus({ preventScroll: true })
+    }
+  }
+  function cancelPin() {
+    pick(false)
+    q('#dpick').focus({ preventScroll: true })
+  }
+  function escapePin(e) {
+    if (picking && e.key === 'Escape') cancelPin()
   }
   function fallback() {
     q('.dd-tile').hidden = false
   }
-  function open() {
+  function open(bounds) {
     if (map) {
+      if (routeLayer) {
+        map.fitBounds(routeLayer.getBounds(), { padding: [32, 32], maxZoom: 16, animate: false })
+        return
+      }
       follow = true
       draw()
       return
@@ -134,10 +183,14 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     }
     q('.dd-start').hidden = true
     map = L.map(q('.dd-canvas'), {
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      touchZoom: true,
       zoomAnimation: false,
       fadeAnimation: false,
-    }).setView(point ? [point.lat, point.lng] : [21, 79], point ? 15 : 4)
+    })
+    if (bounds) map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: false })
+    else map.setView(point ? [point.lat, point.lng] : [21, 79], point ? 15 : 4)
     tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       referrerPolicy: 'strict-origin-when-cross-origin',
@@ -158,10 +211,14 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     map.on('dragstart', () => {
       follow = false
     })
-    map.on('click', (e) => {
-      const { lat, lng } = e.latlng.wrap()
-      select({ lat, lng })
+    map.on('zoomstart', () => {
+      if (!centering) follow = false
     })
+    map.on('moveend', preview)
+    map.on('click', (e) => {
+      if (picking) map.panTo(e.latlng, { animate: false })
+    })
+    pick(false)
     draw()
     render()
   }
@@ -184,6 +241,7 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     markers?.clearLayers()
   }
   function select(p) {
+    pick(false)
     stop()
     resetSearch()
     error = bad = false
@@ -195,6 +253,7 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     onChange({ ...point })
   }
   function gps() {
+    pick(false)
     if (watch !== null) {
       stop()
       return
@@ -278,7 +337,12 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     }
   }
   async function search() {
-    if (!point || request || now() < cooldown || (point.time != null && now() - point.time >= 30000))
+    if (
+      !point ||
+      request ||
+      now() < cooldown ||
+      (point.time != null && now() - point.time >= 30000)
+    )
       return
     resetSearch()
     const a = point.lat.toFixed(3),
@@ -287,46 +351,16 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
     message = 'busy'
     cooldown = now() + 10000
     const ctl = (request = new AbortController()),
-      timer = setTimeout(() => ctl.abort(), 15000)
+      timer = setTimeout(() => ctl.abort(), 25000)
     render()
     try {
-      const data =
-        '[out:json][timeout:10];nwr["amenity"~"^(fuel|charging_station)$"](around:4000,' +
-        a +
-        ',' +
-        b +
-        ');out center 40;'
-      const res = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        body: new URLSearchParams({ data }),
-        signal: ctl.signal,
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      })
-      if (res.status === 429) {
-        if (request === ctl) {
-          message = 'limited'
-          cooldown = now() + 60000
-        }
-        return
-      }
-      if (!res.ok) throw Error('provider')
-      const payload = await res.json()
+      const list = await nearby([+b, +a], ctl.signal)
       if (dead || request !== ctl) return
-      if (!Array.isArray(payload.elements) || payload.remark) throw Error('data')
-      results = payload.elements
-        .flatMap((e) => {
-          const { lat, lon } = e.center || e
-          if (!valid(lat, lon) || !['fuel', 'charging_station'].includes(e.tags?.amenity)) return []
-          return [
-            {
-              xy: [lat, lon],
-              name: String(e.tags.name || '').slice(0, 100),
-              kind: e.tags.amenity === 'fuel' ? 'fuel' : 'charge',
-            },
-          ]
-        })
-        .slice(0, 40)
+      results = list.map((p) => ({
+        xy: [p.lat, p.lon],
+        name: p.name,
+        kind: p.kind === 'fuel' ? 'fuel' : 'charge',
+      }))
       searchTime = now()
       message = results.length ? 'result' : 'empty'
       showResults()
@@ -338,8 +372,11 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
           animate: false,
         })
       }
-    } catch {
-      if (request === ctl) message = 'failed'
+    } catch (e) {
+      if (request === ctl) {
+        message = e?.status === 429 ? 'limited' : 'failed'
+        if (e?.status === 429) cooldown = now() + 60000
+      }
     } finally {
       clearTimeout(timer)
       if (request === ctl) {
@@ -348,8 +385,18 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
       }
     }
   }
+  q('#dpick').onclick = () => pick(true)
+  q('#dcancel').onclick = cancelPin
+  q('#dconfirm').onclick = () => {
+    if (!picking) return
+    const { lat, lng } = map.getCenter().wrap()
+    if (!valid(lat, lng)) return
+    select({ lat, lng })
+    q('#dpick').focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', escapePin)
   q('#dgps').onclick = gps
-  q('#dmap').onclick = open
+  q('#dmap').onclick = () => open()
   q('.dd-tile button').onclick = () => {
     if (tiles) tiles.redraw()
     else open()
@@ -380,16 +427,71 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
   }, 1000)
   render()
   return {
+    clearPoint() {
+      pick(false)
+      stop()
+      resetSearch()
+      error = bad = false
+      dot?.remove()
+      ring?.remove()
+      dot = ring = point = null
+      q('input').value = ''
+      render()
+    },
+    focus(stop) {
+      if (!map) return
+      follow = false
+      map.setView([stop.lat, stop.lon], 16, { animate: false })
+    },
+    stations(list) {
+      roadPois?.remove()
+      if (!map || !list.length) return
+      roadPois = L.layerGroup().addTo(map)
+      for (const p of list) {
+        const el = document.createElement('span')
+        el.textContent = [t(p.kind === 'fuel' ? 'fuel' : 'charge'), p.name]
+          .filter(Boolean)
+          .join(' · ')
+        L.circleMarker([p.lat, p.lon], {
+          radius: 6,
+          color: '#fff',
+          weight: 2,
+          fillOpacity: 1,
+          fillColor: p.kind === 'fuel' ? '#c4530a' : '#215cda',
+          bubblingMouseEvents: false,
+        })
+          .bindTooltip(el)
+          .addTo(roadPois)
+      }
+    },
     route(geometry) {
+      pick(false)
       routeLayer?.remove()
       routeLayer = null
       if (!geometry) return
-      if (!map) open()
+      stop()
+      resetSearch()
+      render()
+      if (!map) open(geometry.coordinates.map(([lng, lat]) => [lat, lng]))
       follow = false
-      routeLayer = L.geoJSON(geometry, { style: { color: '#006459', weight: 6, opacity: 0.9 } }).addTo(
-        map,
-      )
-      map.fitBounds(routeLayer.getBounds(), { padding: [24, 24], maxZoom: 16, animate: false })
+      routeLayer = L.geoJSON(geometry, {
+        style: { color: '#006459', weight: 6, opacity: 0.9 },
+      }).addTo(map)
+      routeLayer.eachLayer((layer) => (layer.options.bubblingMouseEvents = false))
+      for (const [i, index] of [0, geometry.coordinates.length - 1].entries()) {
+        const [lng, lat] = geometry.coordinates[index]
+        L.circleMarker([lat, lng], {
+          radius: 10,
+          weight: 3,
+          color: '#fff',
+          fillOpacity: 1,
+          fillColor: '#102e39',
+          bubblingMouseEvents: false,
+        })
+          .bindTooltip(i ? 'B' : 'A', { permanent: true, direction: 'top' })
+          .addTo(routeLayer)
+      }
+      map.fitBounds(routeLayer.getBounds(), { padding: [32, 32], maxZoom: 16, animate: false })
     },
     language(next) {
       lang = next
@@ -402,6 +504,7 @@ export function mountLocation(root, L, { lang = 'en', onChange = () => {} } = {}
       request?.abort()
       clearInterval(tick)
       size.disconnect()
+      document.removeEventListener('keydown', escapePin)
       document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('pagehide', stop)
       map?.remove()

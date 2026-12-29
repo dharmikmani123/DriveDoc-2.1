@@ -8,7 +8,7 @@ export default function TripMap({
   line,
   caseCount,
 }: {
-  stops: typeof stations
+  stops?: typeof stations
   line?: [number, number][]
   caseCount?: number
 }) {
@@ -31,7 +31,7 @@ export default function TripMap({
       L.circleMarker([12.55, 80.21], { color: '#663b13', fillColor: '#ffb547', fillOpacity: 1 })
         .addTo(map)
         .bindTooltip('KM 56 · ' + caseCount + ' ' + t('cases'), { permanent: true })
-    for (const s of stops)
+    for (const s of stops || [])
       L.circleMarker(s.point as [number, number], {
         color: '#412a08',
         fillColor: '#ffb547',

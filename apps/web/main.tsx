@@ -5,9 +5,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import {
   ArrowUpRight,
   ArrowRight,
-  Pause,
-  Play,
-  Phone,
+  Phone, Pause, Play, RotateCcw,
   Menu,
   X,
   Sun,
@@ -62,10 +60,8 @@ export function LocationCard({ corrected = true }: { corrected?: boolean }) {
   )
 }
 function Home() {
-  const [paused, setPaused] = useState(false)
-  const [ended, end] = useState(false)
-  const [replay, restart] = useState(0)
-
+  const [paused,pause]=useState(false)
+  const [cycle,replay]=useState(0)
   const [visible, setVisible] = useState(true)
   const low =
     matchMedia('(prefers-reduced-motion: reduce)').matches ||
@@ -89,7 +85,7 @@ function Home() {
           {!low && !failed && (
             <SafeScene>
               <Suspense fallback={null}>
-                <Scene paused={paused || !visible} replay={replay} onEnd={end} />
+                <Scene key={cycle} paused={!visible||paused} />
               </Suspense>
             </SafeScene>
           )}
@@ -105,29 +101,29 @@ function Home() {
                 {t('Know who’s')} <br /> {t('coming.')}
               </em>
             </h1>
-            <p>
-              {t('Explain where you’ve stopped, call for help or follow a simulated roadside rescue.')}
-            </p>
+            <p>{t('Plan your route, find fuel and charging stops or share your location.')}</p>
             <div className="row">
               <a className="btn" href="/help">
                 <Phone size={19} /> {t('Roadside help')}
               </a>
-              <Link className="btn outline" to="/demo">
-                {t('Try the demo')} <ArrowUpRight size={20} />
+              <Link className="btn outline" to="/trip">
+                {t('Plan a trip')} <ArrowUpRight size={20} />
               </Link>
             </div>
           </div>
         </section>
         <section className="shot">
           <div className="copy">
-            <div className="eyebrow">{t('Sample location')}</div>
+            <div className="eyebrow">{t('Roadside help')}</div>
             <h2>
               {t('Which side of')} <br /> {t('the road?')}
             </h2>
             <p>
-              {t('A landmark and direction can be more useful than a GPS dot on a divided highway.')}
+              {t(
+                'A landmark and direction can be more useful than a GPS dot on a divided highway.',
+              )}
             </p>
-            <LocationCard />
+
             <a href="/help" className="link">
               {t('Make a location card')} <ArrowRight />
             </a>
@@ -135,21 +131,11 @@ function Home() {
         </section>
         <section className="shot">
           <div className="copy">
-            <div className="eyebrow">{t('Simulation · Two approaches')}</div>
-            <h2>
-              {t('Closer can')} <br /> {t('take longer.')}
-            </h2>
-            <p>
-              {t(
-                'Ravi is just 1.2 km away, across the median. Nila can reach the service road directly.',
-              )}
-            </p>
-            <div className="compare">
-              <b>{t('Ravi · 19 min')}</b>
-              <b>{t('Nila · 9 min')}</b>
-            </div>
-            <Link to="/demo" className="btn">
-              {t('Try a breakdown demo')} <ArrowRight />
+            <div className="eyebrow">{t('Plan a trip')}</div>
+            <h2>{t('Fuel & charging')}</h2>
+            <p>{t('Find stops along your route and estimate fuel costs.')}</p>
+            <Link to="/trip" className="btn">
+              {t('Plan a trip')} <ArrowRight />
             </Link>
           </div>
         </section>
@@ -157,32 +143,20 @@ function Home() {
           <a href="#explore" className="skip">
             <ChevronDown size={18} /> {t('Skip scene')}
           </a>
-          {!failed && !low && (
-            <button
-              className="round"
-              aria-label={t(ended ? 'Replay scene' : paused ? 'Play scene' : 'Pause scene')}
-              onClick={() => {
-                if (ended) {
-                  restart((n) => n + 1)
-                  end(false)
-                  setPaused(false)
-                  scrollTo(0, 0)
-                } else setPaused(!paused)
-              }}
-            >
-              {paused || ended ? <Play size={16} /> : <Pause size={16} />}
-            </button>
-          )}
+          {!failed&&!low&&<div className="row">
+            {paused&&<button className="round" aria-label={t('Replay scene')} onClick={()=>{replay(n=>n+1);pause(false);scrollTo(0,0)}}><RotateCcw size={16}/></button>}
+            <button className="round" aria-label={t(paused?'Play scene':'Pause scene')} onClick={()=>pause(!paused)}>{paused?<Play size={16}/>:<Pause size={16}/>}</button>
+          </div>}
         </div>
       </div>
       <section tabIndex={-1} id="explore" className="wrap">
-        <h2>{t('Before you set out')}</h2>
+        <h2>{t('Before you set out')}</h2><p>{t(simulation)}</p>
         <div className="grid">
           {[
             ['trip', t('Plan a trip'), t('Estimate fuel and find charging stops.')],
             ['garage', t('My garage'), t('Keep track of documents and renewals.')],
             ['spanner', t('Smart Spanner'), t('Describe a problem for your technician.')],
-            ['tools', t('Road tools'), t('View speed and emissions estimates.')],
+            ['tools', t('Road tools'), t('Check your GPS speed.')],
             ['about', t('About DriveDoc'), t('Watch the highway film.')],
           ].map(([url, title, body]) => (
             <Link key={url} to={'/' + url} className="panel">
@@ -206,11 +180,11 @@ function App() {
   const session = useQuery({
     queryKey: ['session'],
     queryFn: () => api<Session>('/session'),
-    enabled: !home,
   })
   const s = session.data
   const sim =
-    ['/ops', '/jobs', '/demo', '/status'].includes(pathname) || (pathname !== '/trip' && s?.actor?.demo)
+    ['/ops', '/jobs', '/demo', '/status'].includes(pathname) ||
+    (pathname !== '/trip' && s?.actor?.demo)
   useEffect(() => {
     setMenu(false)
     scrollTo(0, 0)
@@ -228,12 +202,17 @@ function App() {
             ['/trip', t('Plan a trip')],
             ['/garage', t('My garage')],
             ['/spanner', t('Smart Spanner')],
-            ['/demo', t('Demo')],
+            ...(s?.demo ? [['/demo', t('Demo')]] : []),
           ].map(([url, title]) => (
             <NavLink key={url} to={url}>
               {title}
             </NavLink>
           ))}
+          {!s?.actor && (
+            <NavLink className="mobileAccount" to="/signup">
+              {t('Sign up')}
+            </NavLink>
+          )}
           <NavLink className="mobileAccount" to="/account">
             {t('Account')}
           </NavLink>
@@ -275,6 +254,11 @@ function App() {
             <UserRound size={18} />
             <span>{s?.actor?.username || t('Sign in')}</span>
           </Link>
+          {!s?.actor && (
+            <Link className="btn signup" to="/signup">
+              {t('Sign up')}
+            </Link>
+          )}
           <button
             className="menu round"
             aria-expanded={menu}

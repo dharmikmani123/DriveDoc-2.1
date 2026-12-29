@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: drivedoc-22-preview
+    runtime: node
+    plan: free
+    region: singapore
+    branch: feature/drivedoc-2.2-supabase
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /live
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO
+        value: "false"
+      - key: ENABLE_AI
+        value: "false"
+      - key: ENABLE_WEATHER
+        value: "false"
+      - key: DB_SCHEMA
+        value: drivedoc
+      - key: SUPABASE_BUCKET
+        value: drivedoc-private
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_PROJECT_REF
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_STORAGE_KEY
+        sync: false

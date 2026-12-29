@@ -1,19 +1,19 @@
 import express, { type ErrorRequestHandler } from 'express'
 import { createServer } from 'node:http'
 import session from 'express-session'
-import { MongoStore } from 'connect-mongo'
+import pgSession from 'connect-pg-simple'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import compression from 'compression'
 import bcrypt from 'bcryptjs'
-import mongoose from 'mongoose'
+import { cleanup, verifyBucket } from './storage'
 import path from 'node:path'
 import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { Server } from 'socket.io'
 import { z } from 'zod'
 import { config } from './config'
-import { connect, User } from './models'
+import { connect, pool, userByName } from './models'
 import { type Actor, names, authInput, watchInput, chatInput } from '../../packages/contracts'
 import { ensure, incidentRoutes, shared, getCase, replay, postChat } from './incidents'
 import { trips } from './trip'
@@ -39,11 +39,11 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         'upgrade-insecure-requests': config.prod ? [] : null,
-        'connect-src': ["'self'", config.origin.replace(/^http/, 'ws'), 'https://overpass-api.de'],
+        'connect-src': ["'self'", config.origin.replace(/^http/, 'ws')],
         'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'],
       },
     },
-    referrerPolicy: { policy: 'no-referrer' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   }),
   compression(),
 )
@@ -57,9 +57,16 @@ app.use((req, res, next) => {
   next()
 })
 app.get('/live', (_req, res) => res.json({ ok: true }))
-app.get('/ready', (_req, res) =>
-  res.sendStatus(ready && mongoose.connection.readyState === 1 ? 200 : 503),
-)
+app.get('/ready', async (_req, res) => {
+  if (!ready) return res.sendStatus(503)
+  try {
+    await connect()
+    await verifyBucket()
+    res.sendStatus(200)
+  } catch {
+    res.sendStatus(503)
+  }
+})
 const root = path.resolve('dist')
 const redirects: Record<string, string> = {
   index: '',
@@ -105,6 +112,7 @@ app.get(
     '/about',
     '/spanner',
     '/account',
+    '/signup',
     '/demo',
     '/ops',
     '/jobs',
@@ -116,7 +124,7 @@ const api = express.Router()
 app.use(
   '/api/v1',
   (_req, res, next) => {
-    if (!ready || mongoose.connection.readyState !== 1) {
+    if (!ready) {
       res.status(503).json({ error: 'Database unavailable' })
       return
     }
@@ -126,10 +134,14 @@ app.use(
 )
 api.use(rateLimit({ windowMs: 60000, limit: 300 }), express.json({ limit: '12kb' }))
 function identity() {
-  const store = MongoStore.create({
-    client: mongoose.connection.getClient(),
-    collectionName: 'sessions',
+  const Store = pgSession(session)
+  const store = new Store({
+    pool,
+    schemaName: 'drivedoc',
+    tableName: 'sessions',
     ttl: 28800,
+    createTableIfMissing: false,
+    errorLog: () => console.error('Session storage unavailable'),
   })
   const sessions = session({
     name: 'dd.sid',
@@ -167,24 +179,24 @@ function identity() {
     let user
     if (mode === 'demo') {
       ensure(config.demo && ['localhost', '127.0.0.1'].includes(new URL(config.origin).hostname))
-      user = await User.findOne({ username: z.enum(names).parse(req.body.username), demo: true })
+      user = await userByName(z.enum(names).parse(req.body.username), true)
       ensure(user, 404, 'Run the demo seed first')
     } else {
       const { username, password } = authInput.parse(req.body)
       if (mode === 'register') {
         ensure(
-          !names.some((n) => n === username) && !(await User.exists({ username })),
+          !names.some((n) => n === username) && !(await userByName(username, false)),
           409,
           'Choose another username',
         )
-        user = await User.create({
-          username,
-          hash: await bcrypt.hash(password, 12),
-          demo: false,
-          role: 'driver',
-        })
+        user = (
+          await pool.query<Actor>(
+            "INSERT INTO drivedoc.users(username,hash,role) VALUES($1,$2,'driver') RETURNING username,role,demo",
+            [username, await bcrypt.hash(password, 12)],
+          )
+        ).rows[0]
       } else {
-        user = await User.findOne({ username, demo: false })
+        user = await userByName(username, false)
         ensure(user && (await bcrypt.compare(password, user.hash)), 401, 'Check sign-in details')
       }
     }
@@ -269,7 +281,7 @@ const errorHandler: ErrorRequestHandler = (e, _req, res, _next) => {
       ? 400
       : e.name === 'MulterError'
         ? 413
-        : e.code === 11000
+        : e.code === '23505'
           ? 409
           : e.status || 500
   res.status(code).json({
@@ -291,15 +303,21 @@ async function boot() {
   while (true) {
     try {
       await connect()
+      await verifyBucket()
       break
     } catch {
       console.error(
-        JSON.stringify({ ready: false, error: 'Database or index initialization failed, retrying' }),
+        JSON.stringify({
+          ready: false,
+          error: 'Database schema or private bucket unavailable, retrying',
+        }),
       )
       await new Promise((resolve) => setTimeout(resolve, 5000))
     }
   }
   identity()
+  void cleanup()
+  setInterval(cleanup, 60000).unref()
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }))
   app.use(errorHandler)
   ready = true
@@ -313,7 +331,7 @@ for (const signal of ['SIGINT', 'SIGTERM'])
   process.on(signal, () => {
     ready = false
     io.close(async () => {
-      await mongoose.disconnect()
+      await pool.end()
       process.exit(0)
     })
   })

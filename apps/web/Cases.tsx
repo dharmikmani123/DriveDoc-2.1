@@ -3,7 +3,14 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { io, type Socket } from 'socket.io-client'
 import { Link, useLocation } from 'react-router-dom'
-import { type Actor, type Incident, type Chat, labels, terminal, names } from '../../packages/contracts'
+import {
+  type Actor,
+  type Incident,
+  type Chat,
+  labels,
+  terminal,
+  names,
+} from '../../packages/contracts'
 import { type Session, api, format, csrf, errorText } from './client'
 import { LocationCard } from './main'
 const MapView = lazy(() => import('./TripMap'))
@@ -48,10 +55,14 @@ function Roles({ session }: { session?: Session }) {
 function Start({ refresh }: { refresh: (id: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [summary, setSummary] = useState(sessionStorage.getItem('issue') || '')
-  const [error, setError] = useState(sessionStorage.pending ? 'Checking whether it was received' : '')
+  const [error, setError] = useState(
+    sessionStorage.pending ? 'Checking whether it was received' : '',
+  )
   async function submit() {
     if (!navigator.onLine) {
-      setError(sessionStorage.pending ? 'Checking whether it was received' : 'Unsent · You are offline')
+      setError(
+        sessionStorage.pending ? 'Checking whether it was received' : 'Unsent · You are offline',
+      )
       return
     }
     setBusy(true)
@@ -93,7 +104,9 @@ function Start({ refresh }: { refresh: (id: string) => void }) {
         />
       </label>
       <button onClick={submit} disabled={busy}>
-        {sessionStorage.pending ? t('Check & retry same request') : t('Share sample location & submit')}
+        {sessionStorage.pending
+          ? t('Check & retry same request')
+          : t('Share sample location & submit')}
       </button>
       <p role="status">{t(error)}</p>
     </article>
@@ -302,7 +315,9 @@ function Details({ c, user, reload }: { c: Incident; user: Actor; reload: () => 
     accepted: t('Waiting for departure confirmation.'),
     travel: t('Waiting for arrival confirmation.'),
     arrived: t('Record the outcome to finish.'),
-    resolved: d ? t('Download the case record below.') : t('The driver can download the case record.'),
+    resolved: d
+      ? t('Download the case record below.')
+      : t('The driver can download the case record.'),
     cancelled: t('Open a new case or use roadside help.'),
     unavailable: t('Use roadside help for other options.'),
   }
@@ -519,7 +534,9 @@ export default function Cases({ session }: { session?: Session }) {
         </Link>
       </div>
       {queue.error && (
-        <p role="alert">{t('Connection lost. Showing last confirmed data. Refresh to reconnect.')}</p>
+        <p role="alert">
+          {t('Connection lost. Showing last confirmed data. Refresh to reconnect.')}
+        </p>
       )}
       <div className="split">
         <div className="column">
@@ -544,7 +561,7 @@ export default function Cases({ session }: { session?: Session }) {
             <div className="panel schematic">
               <small>{t('Sample corridor · All cases at KM 56')}</small>
               <Suspense fallback={<p>{t('Chennai → KM 56 → Puducherry')}</p>}>
-                <MapView stops={[]} caseCount={list.length} />
+                <MapView caseCount={list.length} />
               </Suspense>
             </div>
           )}

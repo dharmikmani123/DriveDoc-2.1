@@ -1,6 +1,10 @@
-# DriveDoc 2.1 API
+# DriveDoc 2.2 API
 
 All application routes below use the same origin and the prefix `/api/v1`. JSON is the default. Private resources send `Cache-Control: no-store`. A normal browser first reads `GET /session`, retains the HttpOnly session cookie, and sends the returned `csrf` as `X-CSRF` on mutations. The Origin must equal the configured origin. Re-read the session after login or registration, which rotates it.
+
+## Hosted preview
+
+The server validates the exact HTTPS origin and uses a Secure, HttpOnly, SameSite=Strict cookie backed by PostgreSQL. The hosted configuration blocks demo login and demo Socket.IO connections, holds uploads in quarantine, and disables external route, city, weather, station and Gemini calls. Client code never connects directly to PostgreSQL or Storage. The optional contracts below remain available to configured local adapters.
 
 ## Identity and personal data
 
@@ -16,10 +20,12 @@ All application routes below use the same origin and the prefix `/api/v1`. JSON 
 | GET /files/:id | Authorized download. Vault documents are owner-only. Case file reads require current case access. Production files await review in quarantine. |
 | PATCH /files/:id | Document owner sends `{done:boolean}` to track renewal. |
 | DELETE /files/:id | Owner only. Case attachment removal also requires current case access. |
-| POST /spanner | Authenticated. Send `text`, `consent=yes` and optional multipart `image` (JPEG or PNG). Returns `{risk:true}`, an observation with uncertainty, question and summary, or an unavailable error. |
-| GET /trip/providers | Returns `{forecast:boolean,route:boolean}` configuration flags. They do not guarantee provider availability. |
-| GET /trip/forecast or /trip/route | Optional public current temperatures or driving geometry for two fixed endpoints. Results include city, time, zone and °C, or kilometres and Leaflet latitude/longitude pairs. |
-| POST /trip/route | Public session with CSRF. Accepts two chosen points and returns road distance, a GeoJSON LineString and receipt time. |
+| POST /spanner | Signed-in session. Form fields are `text` (1–500 characters), `language` (en/ta/te), `agree=yes`, `consent=description-and-image` and optional JPEG/PNG `image`. Up to eight attempts/minute per IP. Returns `{risk:true}` for immediate danger or `{observation,uncertainty,question,summary,urgency}`. Urgency is `inspection` or `roadside`. Roadside cases retain the model response and show a do-not-drive notice. A flat tyre by itself belongs in this category. Unconfigured or failed Gemini calls return 503. |
+| GET /trip/providers | Configuration flags `route,forecast,cities,stops` and `engine`. Provider uptime can vary. |
+| POST /trip/places | `{name}` with 2–100 characters. Up to five candidates with label and longitude-first coordinates. |
+| POST /trip/forecast | Same input as routing. Returns two readings with temperature in °C, local time and zone in request order. |
+| POST /trip/route | Session and CSRF required. Accepts two different points and returns the fields below. |
+| POST /trip/stops | Send `{id}` for a 1.6 km corridor or `{point:[longitude,latitude]}` for a 4 km radius. Returns `{stops,received,truncated}`. Each stop includes id, name, lat, lon, kind (fuel/ev), at (estimated km along route) and offset (km from line or point). The first 600 upstream records are considered. |
 
 ## Driving route contract
 
@@ -29,17 +35,19 @@ Read `GET /api/v1/session` first. Send the cookie and token with the POST. No dr
 {"coordinates":[[80.2707,13.0827],[80.21,12.55]]}
 ```
 
-The body accepts exactly two numeric pairs in **longitude, latitude** order, with longitude between −180 and 180 and latitude between −90 and 90. The browser input uses the opposite order. Only the server reads `ORS_API_KEY`. The adapter requests driving geometry at `https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson` with a six-second deadline.
+The body contains two distinct **longitude, latitude** pairs. Longitude ranges from −180 to 180 and latitude from −90 to 90. The input boxes accept latitude first. The server uses OSRM or a configured openrouteservice key with a 10.5 second deadline.
 
 | Success field | Interpretation |
 | --- | --- |
 | `km` | Positive provider distance in kilometres, used for fuel calculations |
 | `geometry` | GeoJSON LineString containing 2–100,000 points. Render using Leaflet geoJSON and fit the bounds. |
 | `received` | Server receipt time in Unix milliseconds |
+| `id` | Random route identifier, valid only in the requesting session for up to ten minutes. A single process retains at most 150 simplified routes in memory. |
+| `engine` | OSRM or openrouteservice |
 
-Invalid input returns 400. Missing or invalid origin or CSRF returns 403. The forecast and route endpoints share a limit of ten requests per minute per client IP. Local or provider throttling returns 429. An absent key, bad response or provider failure returns 503. A missing key does not block manual estimates. The fixed-pair GET route retains its original `{km,line}` response with Leaflet latitude first.
+Invalid input returns 400, invalid CSRF or origin returns 403, and unknown or expired routes return 404. The place, route and weather endpoints share 30 requests per IP per minute. Stops have a separate limit of six. Throttling returns 429. Disabled or unavailable providers return 503. Compatibility GET /trip/route and GET /trip/forecast retain the fixed sample endpoints. They return 503 when the necessary provider is disabled.
 
-The browser fetches street tiles and submits optional nearby searches directly. These requests use no DriveDoc API key. See [location and provider boundaries](KNOWLEDGE_BASE.md#location-and-provider-boundaries).
+The browser fetches visible street tiles directly. Other providers are contacted through Express. See [location and provider boundaries](KNOWLEDGE_BASE.md#location-and-provider-boundaries).
 
 ## Case endpoints
 
@@ -64,7 +72,7 @@ Only seeded sessions access the incident system. All event times are server epoc
 | --- | --- |
 | Case driver | `correct` confirms the fictional blue water tower and southbound direction before assignment. An outstanding offer is withdrawn. `cancel` needs a reason and is available until arrival. |
 | Operator | `review` claims an incoming case. The owner can `offer` to one or both eligible usernames in targets after location confirmation. `expire` closes an elapsed five-minute offer. `reassign` withdraws an offer or assignment before arrival. `unavailable` closes review or an offer. The last two require a reason. |
-| Offered responder | `decline` needs a reason. Last decline returns to review. `accept` checks the deadline, capability, area, availability and offered identity. The versioned MongoDB write commits the assignment and event together. |
+| Offered responder | `decline` needs a reason. Last decline returns to review. `accept` checks the deadline, capability, area, availability and offered identity. The version-checked PostgreSQL transaction commits the assignment and event together. |
 | Assigned responder | `depart`, then `arrive`, then `resolve` with the completion outcome in reason. |
 
 Cancellation and acceptance use the same conditional update. One write wins a race. A caller with a stale version must refresh before taking another action. A timer alone cannot produce success.
@@ -75,4 +83,4 @@ Use the default namespace over WebSocket with the session cookie, trusted Origin
 
 ### Errors and health
 
-JSON errors use `{error}`. Common statuses include 400 for malformed input, 401 for missing identity, 403 for scope or origin, 404 for missing routes and expired links, 409 for conflicting writes, 413 for upload limits, 429 for rate limits and 503 for unavailable dependencies. The rate limiter may return plain text. The server sends an X-Request-ID and logs method, status and ID. Use `/live` for the process and `/ready` for database and index readiness.
+JSON errors use `{error}`. Common statuses include 400 for malformed input, 401 for missing identity, 403 for scope or origin, 404 for missing routes and expired links, 409 for conflicting writes, 413 for upload limits, 429 for rate limits and 503 for unavailable dependencies. The rate limiter may return plain text. The server sends an X-Request-ID and logs method, status and ID. Use `/live` for the process and `/ready` for schema v1, database identity and private bucket readiness.

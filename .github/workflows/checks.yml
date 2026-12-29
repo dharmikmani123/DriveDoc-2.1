@@ -1,24 +1,32 @@
 name: DriveDoc checks
-on: [push, pull_request]
+# Manual on this cost-capped preview branch. Confirm included runner minutes first.
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
-      mongo:
-        image: mongo:8.0
-        ports: ['27017:27017']
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local-only
+        ports: ['54322:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - run: npm run graph
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e

@@ -70,18 +70,13 @@ test('GPS, stale updates, tile failure, explicit POIs, language switch, manual o
       },
     },
   })
-  globalThis.fetch = async (url, options) => {
+  const nearby = async (point) => {
     calls++
-    assert.match(options.body.get('data'), /around:4000,17.385,78.487/)
-    return {
-      ok: true,
-      json: async () => ({
-        elements: [
-          { lat: 17.39, lon: 78.49, tags: { amenity: 'fuel', name: '<test>' } },
-          { center: { lat: 17.38, lon: 78.48 }, tags: { amenity: 'charging_station' } },
-        ],
-      }),
-    }
+    assert.deepEqual(point, [78.487, 17.385])
+    return [
+      { lat: 17.39, lon: 78.49, kind: 'fuel', name: '<test>' },
+      { lat: 17.38, lon: 78.48, kind: 'ev', name: '' },
+    ]
   }
   const hooks = {}
   function stub() {
@@ -109,7 +104,7 @@ test('GPS, stale updates, tile failure, explicit POIs, language switch, manual o
     }
   }
   const L = { map: stub, tileLayer: stub, circleMarker: stub, layerGroup: stub, circle: stub }
-  const app = mountLocation(root, L)
+  const app = mountLocation(root, L, { nearby })
   try {
     assert.equal(calls, 0)
     q('#dgps').onclick()

@@ -39,3 +39,7 @@ blob-report/
 Thumbs.db
 desktop.ini
 *.swp
+
+*.password
+*.sql.gz
+*.backup

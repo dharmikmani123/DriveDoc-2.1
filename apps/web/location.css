@@ -223,3 +223,58 @@
 .dd-loc :is(.dd-canvas, .dd-frame) {
   overflow-wrap: normal;
 }
+
+/* Keep the picker outside Leaflet so its buttons never pan or zoom the map. */
+.dd-loc #dpick,
+.dd-loc .dd-pickbar {
+  position: absolute;
+  z-index: 1100;
+  right: 12px;
+  box-shadow: 0 3px 14px #081b2340;
+  background: var(--paper);
+  color: var(--ink);
+}
+.dd-loc #dpick {
+  top: 12px;
+  max-width: calc(100% - 72px);
+  font-size: 14px;
+}
+.dd-loc .dd-target {
+  position: absolute;
+  z-index: 1090;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 3px solid #102e39;
+  background: radial-gradient(circle, #102e39 3px, #fff 4px, transparent 5px);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #fff,
+    inset 0 0 0 2px #fff;
+  width: 26px;
+  height: 26px;
+}
+.dd-loc .dd-pickbar {
+  bottom: 26px;
+  padding: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  text-align: center;
+  width: min(390px, calc(100% - 24px));
+  border-radius: 14px;
+  font-size: 13px;
+}
+.dd-loc .dd-pickbar :is(span, output) {
+  width: 100%;
+  font-size: 13px;
+}
+.dd-loc .dd-pickbar button {
+  font-size: 14px;
+  padding: 6px 9px;
+  white-space: normal;
+  flex: 1 1 0;
+}

@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 test('no key, GPS denial, unavailable tiles and throttled search preserve manual inputs', async ({
   page,
 }) => {
-  await page.route('https://overpass-api.de/**', (r) =>
+  await page.route('**/api/v1/trip/stops', (r) =>
     r.fulfill({ status: 429, headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
   await page.goto(env.origin + '/trip')
@@ -21,6 +21,8 @@ test('no key, GPS denial, unavailable tiles and throttled search preserve manual
   await page.locator('#dgps').click()
   await expect(page.locator('#dstate')).toContainText('GPS unavailable')
   await page.getByLabel('Planned distance').fill('240')
+  await page.getByLabel('Mileage').fill('15')
+  await page.getByLabel('Fuel price').fill('100')
   await page.locator('.dd-pane summary').click()
   await page.locator('.dd-pane input').fill('13.0827,80.2707')
   await page.locator('.dd-pane form button').click()
@@ -64,9 +66,9 @@ test('stale and moving GPS, empty results, one explicit request and cleanup', as
       },
     })
   })
-  await page.route('https://overpass-api.de/**', (r) => {
+  await page.route('**/api/v1/trip/stops', (r) => {
     count++
-    return r.fulfill({ json: { elements: [] }, headers: { 'Access-Control-Allow-Origin': '*' } })
+    return r.fulfill({ json: { stops: [] }, headers: { 'Access-Control-Allow-Origin': '*' } })
   })
   await page.goto(env.origin + '/trip')
   const fix = (testFix: number, age = 0) =>
@@ -81,7 +83,7 @@ test('stale and moving GPS, empty results, one explicit request and cleanup', as
   await fix(17.39)
   await expect(page.locator('#dpoint')).toContainText('17.39000')
   await expect(page.locator('.dd-results')).toContainText('17.385')
-  await page.getByRole('button', { name: 'Sample trip' }).click()
+  await page.getByRole('link', { name: 'My garage' }).click()
   await expect(page.locator('body')).toHaveAttribute('data-cleared', 'yes')
   await fix(17.4)
   await expect(page.locator('.dd-loc')).toHaveCount(0)
@@ -110,10 +112,12 @@ test('road geometry, coordinate order, manual distance recovery and preserved dr
   })
   await page.goto(env.origin + '/trip')
   await page.getByLabel('Planned distance').fill('240')
+  await page.getByLabel('Mileage').fill('15')
+  await page.getByLabel('Fuel price').fill('100')
   await page.locator('.dd-pane summary').click()
   await page.locator('.dd-pane input').fill('13.0827,80.2707')
   await page.locator('.dd-pane form button').click()
-  await page.getByLabel('Destination coordinates').fill('12.55,80.21')
+  await page.getByLabel('Destination city').fill('12.55,80.21')
   const route = page.getByRole('button', { name: 'Get driving route' })
   await route.click()
   await expect(page.locator('.leaflet-overlay-pane path[stroke="#006459"]')).toHaveCount(1)
@@ -123,7 +127,155 @@ test('road geometry, coordinate order, manual distance recovery and preserved dr
   await expect(page.getByText('Routing unavailable. Enter distance manually.')).toBeVisible()
   await expect(page.getByLabel('Planned distance')).toHaveValue('240')
   await page.goto(env.origin + '/spanner')
-  await page.getByLabel('Edit the description').fill('My own description')
+  await page.getByLabel('What do you notice?').fill('My own description')
   await page.locator('.languages').selectOption('te')
   await expect(page.locator('textarea').first()).toHaveValue('My own description')
+})
+
+test('city pair displays a road and filters map results, editing clears stale results', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/trip/providers', (r) =>
+    r.fulfill({ json: { route: true, forecast: false } }),
+  )
+  await page.route('**/api/v1/trip/places', (r) => {
+    const name = r.request().postDataJSON().name
+    return r.fulfill({
+      json: [
+        {
+          label: name + ', India',
+          coordinates: name === 'Madurai' ? [78.11, 9.92] : [77.97, 10.36],
+        },
+      ],
+    })
+  })
+  await page.route('**/api/v1/trip/route', (r) => {
+    const { coordinates } = r.request().postDataJSON()
+    expect(coordinates).toEqual([
+      [78.11, 9.92],
+      [77.97, 10.36],
+    ])
+    return r.fulfill({
+      json: {
+        id: 'test',
+        km: 66,
+        engine: 'OSRM',
+        received: Date.now(),
+        geometry: { type: 'LineString', coordinates },
+      },
+    })
+  })
+  await page.route('**/api/v1/trip/stops', (r) =>
+    r.fulfill({
+      json: {
+        received: Date.now(),
+        stops: [
+          { id: '1', name: 'Test pump', lat: 10, lon: 78.1, kind: 'fuel', at: 12, offset: 0.2 },
+          {
+            id: '2',
+            name: 'Test charger',
+            lat: 10.18,
+            lon: 78.02,
+            kind: 'ev',
+            at: 39,
+            offset: 0.1,
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto(env.origin + '/trip')
+  await page.getByLabel('Source city').fill('Madurai')
+  await page.getByLabel('Destination city').fill('Dindigul')
+  await page.getByRole('button', { name: 'Get driving route' }).click()
+  await expect(page.locator('.stoplist button')).toHaveCount(2)
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(5)
+  const map = page.locator('.dd-canvas')
+  const road = map.locator('path[stroke="#006459"]')
+  const source = page.getByLabel('Source city')
+  const destination = page.getByLabel('Destination city')
+  const preserve = async () => {
+    await expect(source).toHaveValue('Madurai, India')
+    await expect(destination).toHaveValue('Dindigul, India')
+    await expect(page.getByLabel('Road distance')).toHaveValue('66')
+    await expect(page.locator('.stoplist button')).toHaveCount(2)
+    await expect(road).toHaveCount(1)
+  }
+  const pos = { x: 110, y: 135 }
+  await map.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await map.click({ position: pos })
+  await preserve()
+  // Read the actual tile zoom level from Leaflet's visible DOM.
+  const zoom = () =>
+    map
+      .locator('img.leaflet-tile')
+      .first()
+      .evaluate((el: HTMLImageElement) => Number(new URL(el.src).pathname.split('/')[1]))
+  const start = await zoom()
+  await map.dblclick({ position: pos })
+  await expect.poll(zoom).toBe(start + 1)
+  await map.locator('.leaflet-control-zoom-out').click()
+  await expect.poll(zoom).toBe(start)
+  await map.locator('.leaflet-control-zoom-in').click()
+  await expect.poll(zoom).toBe(start + 1)
+  await map.hover({ position: pos })
+  await page.mouse.wheel(0, 60)
+  await expect.poll(zoom).toBeLessThan(start + 1)
+  const rect = (await map.boundingBox())!
+  await page.mouse.move(rect.x + 110, rect.y + 130)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + 190, rect.y + 190, { steps: 12 })
+  await page.mouse.up()
+  await preserve()
+  await page.locator('#dpick').click()
+  await map.click({ position: pos })
+  await preserve()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#dconfirm')).toBeHidden()
+  await preserve()
+
+  await page.getByRole('button', { name: 'EV charging', exact: true }).click()
+  await expect(page.locator('.stoplist button')).toHaveCount(1)
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(4)
+  await page.getByText('Test charger').click()
+  await page.getByLabel('Destination city').fill('Salem')
+  await expect(page.locator('.stoplist')).toHaveCount(0)
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
+})
+
+test('touch map taps preserve cities until a source is confirmed', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  try {
+    await page.route('https://tile.openstreetmap.org/**', (r) => r.abort())
+    await page.goto(env.origin + '/trip')
+    const from = page.getByLabel('Source city')
+    const to = page.getByLabel('Destination city')
+    await from.fill('Hyderabad')
+    await to.fill('Vijayawada')
+    await page.locator('#dmap').tap()
+    const canvas = page.locator('.dd-canvas')
+    await canvas.tap({ position: { x: 100, y: 120 } })
+    await expect(from).toHaveValue('Hyderabad')
+    await page.locator('#dpick').tap()
+    await page.locator('#dcancel').tap()
+    await expect(from).toHaveValue('Hyderabad')
+    await page.locator('#dpick').tap()
+    const preview = page.locator('#dpreview')
+    const before = await preview.innerText()
+    await canvas.tap({ position: { x: 90, y: 105 } })
+    await expect(preview).not.toHaveText(before)
+    const selected = await preview.innerText()
+    await expect(from).toHaveValue('Hyderabad')
+    await page.locator('#dconfirm').tap()
+    await expect(from).toHaveValue(selected)
+    await expect(to).toHaveValue('Vijayawada')
+    await canvas.tap({ position: { x: 120, y: 120 } })
+    await expect(from).toHaveValue(selected)
+  } finally {
+    await page.close()
+  }
 })

@@ -1,4 +1,65 @@
 export const copy: Record<string, [string, string]> = {
+  'Sign up': ['பதிவு செய்', 'నమోదు చేసుకోండి'],
+  'Source city': ['புறப்படும் நகரம்', 'బయలుదేరే నగరం'],
+  'Destination city': ['சேரும் நகரம்', 'గమ్య నగరం'],
+  'City or coordinates': ['நகரம் அல்லது ஆயங்கள்', 'నగరం లేదా అక్షాంశం, రేఖాంశం'],
+  Matches: ['பொருத்தங்கள்', 'సరిపోలిన ప్రాంతాలు'],
+  'Source city not found.': ['புறப்படும் நகரம் கிடைக்கவில்லை.', 'బయలుదేరే నగరం కనబడలేదు.'],
+  'Destination city not found.': ['சேரும் நகரம் கிடைக்கவில்லை.', 'గమ్య నగరం కనబడలేదు.'],
+  'City search unavailable. Try coordinates.': [
+    'நகரத் தேடல் கிடைக்கவில்லை. ஆயங்களைப் பயன்படுத்தவும்.',
+    'నగర శోధన అందుబాటులో లేదు. అక్షాంశం, రేఖాంశం ఇవ్వండి.',
+  ],
+  'Station search unavailable. Please retry.': [
+    'நிலையத் தேடல் கிடைக்கவில்லை. மீண்டும் முயலவும்.',
+    'స్టేషన్ల శోధన అందుబాటులో లేదు. మళ్లీ ప్రయత్నించండి.',
+  ],
+  'Route expired. Search again.': [
+    'வழி காலாவதியானது. மீண்டும் தேடவும்.',
+    'మార్గం గడువు ముగిసింది. మళ్లీ వెతకండి.',
+  ],
+  'Plan your route, find fuel and charging stops or share your location.': [
+    'பாதையைத் திட்டமிடுங்கள், எரிபொருள் மற்றும் மின்னேற்ற நிலையங்களைக் கண்டறியுங்கள் அல்லது உங்கள் இடத்தைப் பகிருங்கள்.',
+    'మార్గం ఎంచుకోండి, ఇంధన, ఛార్జింగ్ కేంద్రాలు వెతకండి లేదా మీ స్థానం పంచుకోండి.',
+  ],
+  'Find stops along your route and estimate fuel costs.': [
+    'வழியில் உள்ள நிலையங்களைக் கண்டறிந்து எரிபொருள் செலவைக் கணக்கிடுங்கள்.',
+    'మార్గంలో కేంద్రాలను వెతికి ఇంధన ఖర్చు లెక్కించండి.',
+  ],
+  'Photon receives city names. Routing and weather services receive endpoints. Overpass receives the route area or a simplified route.':
+    [
+      'நகரப் பெயர்கள் Photon சேவைக்கும், பயண முனைகள் வழி மற்றும் வானிலைச் சேவைகளுக்கும், பாதைப் பகுதி அல்லது சுருக்கப்பட்ட பாதை Overpass சேவைக்கும் அனுப்பப்படும்.',
+      'నగరాల పేర్లు Photonకు, రెండు స్థానాలు మార్గం, వాతావరణ సేవలకు, మార్గ పరిధి లేదా సంక్షిప్త మార్గం Overpassకు పంపబడతాయి.',
+    ],
+  'Fix the map': ['வரைபடத்தைத் திருத்து', 'మ్యాప్ సవరించండి'],
+  'Choose a route to find stops.': [
+    'நிலையங்களைக் காண ஒரு வழியைத் தேர்வு செய்யவும்.',
+    'కేంద్రాల కోసం మార్గాన్ని ఎంచుకోండి.',
+  ],
+  All: ['அனைத்தும்', 'అన్నీ'],
+  Fuel: ['எரிபொருள்', 'ఇంధనం'],
+  'EV charging': ['மின்னேற்றம்', 'ఈవీ ఛార్జింగ్'],
+  'Searching…': ['தேடுகிறது…', 'వెతుకుతోంది…'],
+  'No matching stops found.': ['பொருத்தமான நிலையங்கள் கிடைக்கவில்லை.', 'సరిపోలే కేంద్రాలు కనబడలేదు.'],
+  Retry: ['மீண்டும் முயலவும்', 'మళ్లీ ప్రయత్నించండి'],
+  'Approximate kilometre and distance from the route. Road access and availability are unverified.':
+    [
+      'பாதையில் இடமும் விலகலும் தோராயமானவை. சாலை அணுகலும் சேவை கிடைப்பதும் உறுதிசெய்யப்படவில்லை.',
+      'మార్గంలో స్థానం, దూరం అంచనాలు మాత్రమే. రోడ్డు సౌకర్యం, లభ్యత నిర్ధారించలేదు.',
+    ],
+  'Partial results': ['பகுதி முடிவுகள்', 'కొన్ని ఫలితాలు మాత్రమే'],
+  'from route': ['பாதையிலிருந்து', 'మార్గం నుంచి'],
+  'Current weather': ['தற்போதைய வானிலை', 'ప్రస్తుత వాతావరణం'],
+  'Send my description and optional photo to Google Gemini. Exclude personal information.': [
+    'எனது விளக்கத்தையும் தேர்வு செய்த படத்தையும் Google Geminiக்கு அனுப்பவும். தனிப்பட்ட தகவலைச் சேர்க்க வேண்டாம்.',
+    'నా వివరణ, ఎంచుకున్న ఫోటోను Google Geminiకి పంపండి. వ్యక్తిగత సమాచారం చేర్చవద్దు.',
+  ],
+  'Gemini is not configured.': ['Gemini அமைக்கப்படவில்லை.', 'Gemini అమర్చలేదు.'],
+  'Gemini could not respond. Please retry.': [
+    'Gemini பதிலளிக்கவில்லை. மீண்டும் முயலவும்.',
+    'Gemini స్పందించలేదు. మళ్లీ ప్రయత్నించండి.',
+  ],
+  'Check your GPS speed.': ['GPS வேகத்தைப் பார்க்கவும்.', 'GPS వేగం చూడండి.'],
   Language: ['மொழி', 'భాష'],
   Demo: ['மாதிரி', 'డెమో'],
   'Roadside help': ['சாலையோர உதவி', 'రోడ్డు సహాయం'],
@@ -114,7 +175,10 @@ export const copy: Record<string, [string, string]> = {
   'Renewal arranged': ['புதுப்பிக்க ஏற்பாடு செய்தேன்', 'పునరుద్ధరణ ఏర్పాటు చేశాను'],
   'Delete personal copy?': ['நகலை நீக்கவா?', 'ప్రతిని తొలగించాలా?'],
   'Delete copy': ['நகலை நீக்கு', 'ప్రతి తొలగించండి'],
-  'PDF, JPEG or PNG · 5 MiB max': ['PDF, JPEG அல்லது PNG · 5 MiB வரை', 'PDF, JPEG లేదా PNG · 5 MiB వరకు'],
+  'PDF, JPEG or PNG · 5 MiB max': [
+    'PDF, JPEG அல்லது PNG · 5 MiB வரை',
+    'PDF, JPEG లేదా PNG · 5 MiB వరకు',
+  ],
   'Expires on · India time': ['காலாவதி நாள் · இந்திய நேரம்', 'గడువు తేదీ · భారత కాలం'],
   'Store personal copy': ['நகலைச் சேமி', 'ప్రతిని భద్రపరచండి'],
   Expired: ['காலாவதியானது', 'గడువు ముగిసింది'],
@@ -122,17 +186,6 @@ export const copy: Record<string, [string, string]> = {
   'Due within 7 days': ['7 நாட்களுக்குள்', '7 రోజుల్లో'],
   'Due within 30 days': ['30 நாட்களுக்குள்', '30 రోజుల్లో'],
   Current: ['செல்லுபடியாகும்', 'చెల్లుబాటులో ఉంది'],
-  'My route': ['என் வழி', 'నా మార్గం'],
-  'Sample trip': ['மாதிரிப் பயணம்', 'నమూనా ప్రయాణం'],
-  'Sample itinerary · East Coast Road': ['மாதிரி · கிழக்குக் கடற்கரைச் சாலை', 'నమూనా · తూర్పు తీర రహదారి'],
-  'Chennai to Puducherry': ['சென்னை முதல் புதுச்சேரி', 'చెన్నై నుంచి పుదుచ్చేరి'],
-  'Illustrative itinerary with detours. Station data is synthetic. Live availability is unknown.': [
-    'மாதிரிப் பாதை மற்றும் நிலையங்கள். தற்போதைய நிலை தெரியாது.',
-    'నమూనా మార్గం, కేంద్రాలు. ప్రస్తుత లభ్యత తెలియదు.',
-  ],
-  'Petrol & diesel': ['பெட்ரோல், டீசல்', 'పెట్రోల్, డీజిల్'],
-  'On route · southbound': ['வழியில் · தெற்கு', 'మార్గంలో · దక్షిణం'],
-  'Nearby · road access unverified': ['அருகில் · அணுகல் உறுதியாகவில்லை', 'దగ్గర్లో · రోడ్డు సౌకర్యం నిర్ధారణ కాలేదు'],
   'Litre Lens': ['லிட்டர் கணிப்பு', 'లీటర్ల అంచనా'],
   'Planned distance (km)': ['பயணத் தூரம் (கி.மீ.)', 'ప్రయాణ దూరం (కి.మీ.)'],
   'Road distance (km)': ['சாலைத் தூரம் (கி.மீ.)', 'రోడ్డు దూరం (కి.మీ.)'],
@@ -146,34 +199,10 @@ export const copy: Record<string, [string, string]> = {
   'Check current temperatures': ['வெப்பநிலை பார்க்க', 'ప్రస్తుత ఉష్ణోగ్రతలు'],
   'Current weather unavailable.': ['வானிலை கிடைக்கவில்லை.', 'వాతావరణ సమాచారం లేదు.'],
   'Weather data by Open-Meteo': ['வானிலை · Open-Meteo', 'వాతావరణం · Open-Meteo'],
-  'Sample forecast': ['மாதிரி முன்னறிவிப்பு', 'నమూనా అంచనా'],
-  'Chennai · 10 Jan 2026 · 08:00 IST · 26°C, clear': [
-    'சென்னை · 10 ஜன 2026 · 08:00 IST · 26°C, தெளிவு',
-    'చెన్నై · 10 జన 2026 · 08:00 IST · 26°C, నిర్మలం',
-  ],
-  'Puducherry · 10 Jan 2026 · 13:00 IST · 30°C, cloudy': [
-    'புதுச்சேரி · 10 ஜன 2026 · 13:00 IST · 30°C, மேகம்',
-    'పుదుచ్చేరి · 10 జన 2026 · 13:00 IST · 30°C, మేఘాలు',
-  ],
   'Fuel & charging': ['எரிபொருள் மற்றும் மின்னேற்றம்', 'ఇంధనం, ఛార్జింగ్'],
-  'Search stations': ['நிலையங்களைத் தேடு', 'కేంద్రాలు వెతకండి'],
-  'Search by stop, fuel or connector': ['இடம், எரிபொருள் அல்லது இணைப்பான்', 'కేంద్రం, ఇంధనం లేదా కనెక్టర్'],
-  'Hide map': ['வரைபடத்தை மறை', 'మ్యాప్ దాచండి'],
-  'View route map': ['பாதையைப் பார்', 'మార్గం చూడండి'],
-  'Opening sample route…': ['பாதை திறக்கிறது…', 'మార్గం తెరుస్తోంది…'],
-  'Availability unknown': ['இருப்பு தெரியவில்லை', 'లభ్యత తెలియదు'],
-  'No matching stops on this sample trip.': [
-    'பொருத்தமான மாதிரி நிலையங்கள் இல்லை.',
-    'సరిపోలే నమూనా కేంద్రాలు లేవు.',
-  ],
   'Enter a different valid destination.': ['வேறு சரியான இலக்கை உள்ளிடவும்.', 'వేరే సరైన గమ్యం ఇవ్వండి.'],
   'Opening map controls…': ['வரைபடம் திறக்கிறது…', 'మ్యాప్ తెరుస్తోంది…'],
   'Driving route': ['வாகனப் பாதை', 'వాహన మార్గం'],
-  'Select a starting point above. Only a route request sends both points to OpenRouteService.': [
-    'மேலே தொடக்கப் புள்ளியைத் தேர்ந்தெடுக்கவும். பாதை கோரினால் இரு புள்ளிகளும் OpenRouteService க்கு அனுப்பப்படும்.',
-    'పైన ప్రారంభ స్థానం ఎంచుకోండి. మార్గం కోరితే రెండు స్థానాలు OpenRouteService కు వెళ్తాయి.',
-  ],
-  'Destination coordinates': ['இலக்கு ஆயங்கள்', 'గమ్యస్థాన అక్షాంశం, రేఖాంశం'],
   'Finding route…': ['வழி தேடுகிறது…', 'మార్గం వెతుకుతోంది…'],
   'Get driving route': ['வழி தேடு', 'మార్గం పొందండి'],
   'Routing unavailable. Enter distance manually.': [
@@ -194,6 +223,12 @@ export const copy: Record<string, [string, string]> = {
       'அறிகுறிகளை விவரிக்கவும். நேரில் நிபுணர் மட்டுமே பாதுகாப்பை மதிப்பிட முடியும்.',
       'లక్షణాలు చెప్పండి. నిపుణులు ప్రత్యక్షంగా చూసే వాహన భద్రతను అంచనా వేయగలరు.',
     ],
+  'Roadside assistance recommended': ['சாலையோர உதவியைப் பெறவும்', 'రోడ్డు పక్కన సహాయం పొందండి'],
+  'Do not drive until the vehicle has been checked. If you are in immediate danger, contact emergency services.':
+    [
+      'வாகனத்தைப் பரிசோதிக்கும் வரை ஓட்ட வேண்டாம். உடனடி ஆபத்து இருந்தால் அவசர சேவையை அழைக்கவும்.',
+      'వాహనాన్ని తనిఖీ చేసే వరకు నడపవద్దు. తక్షణ ప్రమాదం ఉంటే అత్యవసర సేవలను సంప్రదించండి.',
+    ],
   'Seek human assistance now. For immediate danger, contact emergency services.': [
     'உடனே மனித உதவி பெறவும். ஆபத்தில் அவசர சேவையை அழைக்கவும்.',
     'వెంటనే సహాయం కోరండి. ప్రమాదంలో అత్యవసర సేవలకు కాల్ చేయండి.',
@@ -213,10 +248,6 @@ export const copy: Record<string, [string, string]> = {
   'Close-up only · exclude people, plates, landmarks and documents': [
     'அருகில் எடுத்த படம் மட்டும் · நபர், எண், அடையாளம், ஆவணம் தவிர்க்கவும்',
     'దగ్గరి చిత్రం మాత్రమే · వ్యక్తులు, నంబర్లు, ప్రదేశాలు, పత్రాలు వద్దు',
-  ],
-  'Send symptom keywords and this optional image to Google Gemini for analysis.': [
-    'அறிகுறிச் சொற்களையும் தேர்ந்த படத்தையும் Google Gemini க்கு ஆய்வுக்கு அனுப்பு.',
-    'లక్షణ పదాలు, ఎంచుకున్న చిత్రం Google Gemini విశ్లేషణకు పంపండి.',
   ],
   'Request observation': ['மதிப்பீடு கேள்', 'పరిశీలన కోరండి'],
   'Sign in to request AI': ['AI பயன்படுத்த உள்நுழை', 'AI కోసం లాగిన్ అవ్వండి'],
@@ -281,9 +312,15 @@ export const copy: Record<string, [string, string]> = {
   'Send message': ['செய்தி அனுப்பு', 'సందేశం పంపండి'],
   'An operator must take the case.': ['ஒருங்கிணைப்பாளர் ஏற்க வேண்டும்.', 'నిర్వాహకులు స్వీకరించాలి.'],
   'Operator can choose a responder.': ['உதவியாளரைத் தேர்ந்தெடுக்கலாம்.', 'సహాయకులను ఎంచుకోవచ్చు.'],
-  'Driver must confirm the road direction.': ['ஓட்டுநர் திசையை உறுதி செய்ய வேண்டும்.', 'డ్రైవర్ దిశను నిర్ధారించాలి.'],
+  'Driver must confirm the road direction.': [
+    'ஓட்டுநர் திசையை உறுதி செய்ய வேண்டும்.',
+    'డ్రైవర్ దిశను నిర్ధారించాలి.',
+  ],
   'A responder must accept the offer.': ['உதவியாளர் ஏற்க வேண்டும்.', 'సహాయకులు అంగీకరించాలి.'],
-  'Waiting for departure confirmation.': ['புறப்பாடு உறுதியாகவில்லை.', 'బయలుదేరినట్లు నిర్ధారణ కోసం వేచి ఉంది.'],
+  'Waiting for departure confirmation.': [
+    'புறப்பாடு உறுதியாகவில்லை.',
+    'బయలుదేరినట్లు నిర్ధారణ కోసం వేచి ఉంది.',
+  ],
   'Waiting for arrival confirmation.': ['வருகை உறுதியாகவில்லை.', 'చేరినట్లు నిర్ధారణ కోసం వేచి ఉంది.'],
   'Record the outcome to finish.': ['முடிவைப் பதிவு செய்யவும்.', 'ఫలితాన్ని నమోదు చేయండి.'],
   'Download the case record below.': ['பதிவைக் கீழே பதிவிறக்கவும்.', 'వివరాలు దిగుమతి చేసుకోండి.'],
@@ -427,10 +464,6 @@ export const copy: Record<string, [string, string]> = {
     'பல கோரிக்கைகள். சிறிது நேரத்தில் முயலவும்.',
     'చాలా అభ్యర్థనలు. కాసేపటికి ప్రయత్నించండి.',
   ],
-  'Current weather unavailable. Sample conditions shown.': [
-    'தற்போதைய வானிலை கிடைக்கவில்லை. மாதிரி காட்டப்படுகிறது.',
-    'ప్రస్తుత వాతావరణం అందుబాటులో లేదు. నమూనా చూపిస్తున్నాం.',
-  ],
   'Schematic sample route': ['மாதிரிப் பாதை வரைபடம்', 'నమూనా మార్గ పటం'],
   cases: ['கோரிக்கைகள்', 'కేసులు'],
   submit: ['சமர்ப்பிப்பு', 'నమోదు'],
@@ -446,4 +479,47 @@ export const copy: Record<string, [string, string]> = {
   unavailable: ['கிடைக்கவில்லை', 'అందుబాటులో లేదు'],
   reassign: ['மறு ஒதுக்கீடு', 'మళ్లీ కేటాయింపు'],
   expire: ['காலாவதி', 'గడువు ముగిసింది'],
+'My route': ['என் வழி', 'నా మార్గం'],
+'Sample trip': ['மாதிரிப் பயணம்', 'నమూనా ప్రయాణం'],
+'Sample itinerary · East Coast Road': ['மாதிரி · கிழக்குக் கடற்கரைச் சாலை', 'నమూనా · తూర్పు తీర రహదారి'],
+'Chennai to Puducherry': ['சென்னை முதல் புதுச்சேரி', 'చెన్నై నుంచి పుదుచ్చేరి'],
+'Illustrative itinerary with detours. Station data is synthetic. Live availability is unknown.': [
+    'மாதிரிப் பாதை மற்றும் நிலையங்கள். தற்போதைய நிலை தெரியாது.',
+    'నమూనా మార్గం, కేంద్రాలు. ప్రస్తుత లభ్యత తెలియదు.',
+  ],
+'Petrol & diesel': ['பெட்ரோல், டீசல்', 'పెట్రోల్, డీజిల్'],
+'On route · southbound': ['வழியில் · தெற்கு', 'మార్గంలో · దక్షిణం'],
+'Nearby · road access unverified': ['அருகில் · அணுகல் உறுதியாகவில்லை', 'దగ్గర్లో · రోడ్డు సౌకర్యం నిర్ధారణ కాలేదు'],
+'Sample forecast': ['மாதிரி முன்னறிவிப்பு', 'నమూనా అంచనా'],
+'Chennai · 10 Jan 2026 · 08:00 IST · 26°C, clear': [
+    'சென்னை · 10 ஜன 2026 · 08:00 IST · 26°C, தெளிவு',
+    'చెన్నై · 10 జన 2026 · 08:00 IST · 26°C, నిర్మలం',
+  ],
+'Puducherry · 10 Jan 2026 · 13:00 IST · 30°C, cloudy': [
+    'புதுச்சேரி · 10 ஜன 2026 · 13:00 IST · 30°C, மேகம்',
+    'పుదుచ్చేరి · 10 జన 2026 · 13:00 IST · 30°C, మేఘాలు',
+  ],
+'Search stations': ['நிலையங்களைத் தேடு', 'కేంద్రాలు వెతకండి'],
+'Search by stop, fuel or connector': ['இடம், எரிபொருள் அல்லது இணைப்பான்', 'కేంద్రం, ఇంధనం లేదా కనెక్టర్'],
+'Hide map': ['வரைபடத்தை மறை', 'మ్యాప్ దాచండి'],
+'View route map': ['பாதையைப் பார்', 'మార్గం చూడండి'],
+'Opening sample route…': ['பாதை திறக்கிறது…', 'మార్గం తెరుస్తోంది…'],
+'Availability unknown': ['இருப்பு தெரியவில்லை', 'లభ్యత తెలియదు'],
+'No matching stops on this sample trip.': [
+    'பொருத்தமான மாதிரி நிலையங்கள் இல்லை.',
+    'సరిపోలే నమూనా కేంద్రాలు లేవు.',
+  ],
+'Select a starting point above. Only a route request sends both points to OpenRouteService.': [
+    'மேலே தொடக்கப் புள்ளியைத் தேர்ந்தெடுக்கவும். பாதை கோரினால் இரு புள்ளிகளும் OpenRouteService க்கு அனுப்பப்படும்.',
+    'పైన ప్రారంభ స్థానం ఎంచుకోండి. మార్గం కోరితే రెండు స్థానాలు OpenRouteService కు వెళ్తాయి.',
+  ],
+'Destination coordinates': ['இலக்கு ஆயங்கள்', 'గమ్యస్థాన అక్షాంశం, రేఖాంశం'],
+'Send symptom keywords and this optional image to Google Gemini for analysis.': [
+    'அறிகுறிச் சொற்களையும் தேர்ந்த படத்தையும் Google Gemini க்கு ஆய்வுக்கு அனுப்பு.',
+    'లక్షణ పదాలు, ఎంచుకున్న చిత్రం Google Gemini విశ్లేషణకు పంపండి.',
+  ],
+'Current weather unavailable. Sample conditions shown.': [
+    'தற்போதைய வானிலை கிடைக்கவில்லை. மாதிரி காட்டப்படுகிறது.',
+    'ప్రస్తుత వాతావరణం అందుబాటులో లేదు. నమూనా చూపిస్తున్నాం.',
+  ]
 }

@@ -1,10 +1,16 @@
+name: drivedoc22
 services:
   db:
-    image: mongo:8.0
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: drivedoc_demo
+      POSTGRES_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:54322:5432"
     volumes:
-      - mongodb:/data/db
+      - pg22:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand('ping').ok ? 0 : 1)"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d drivedoc_demo"]
       interval: 5s
       timeout: 4s
       retries: 20
@@ -16,13 +22,14 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      DRIVEDOC_URI: mongodb://db:27017/drivedoc_demo
+      DATABASE_URL: postgresql://postgres:local-only@db:5432/drivedoc_demo
       ORIGIN: http://localhost:3000
       DEMO: "true"
       ENABLE_AI: "false"
+      ENABLE_WEATHER: "false"
     volumes:
-      - private:/private
-    command: ["sh","-c","node .server/scripts/demo.js seed && exec node server.js"]
+      - private22:/private
+    command: ["sh","-c","node .server/scripts/migrate.js && node .server/scripts/demo.js seed && exec node server.js"]
 volumes:
-  mongodb:
-  private:
+  pg22:
+  private22:

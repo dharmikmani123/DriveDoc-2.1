@@ -1,17 +1,18 @@
 import { t } from './i18n'
+import { lang } from './i18n'
 import { locale } from './language'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import { api, type Session, errorText } from './client'
 import { Roles } from './Cases'
-import { expiry, isRisk, litres, type analysisSchema } from '../../packages/contracts'
-import type { z } from 'zod'
-const Planner = lazy(() => import('./Planner'))
+import { expiry, isRisk, litres, type SpannerResult } from '../../packages/contracts'
 const MapView = lazy(() => import('./TripMap'))
+const Planner = lazy(() => import('./Planner'))
+
 function Account({ session }: { session?: Session }) {
-  const [register, setRegister] = useState(false),
-    [error, setError] = useState('')
+  const register = useLocation().pathname === '/signup'
+  const [error, setError] = useState('')
   async function auth(data?: FormData) {
     try {
       await api(
@@ -62,9 +63,13 @@ function Account({ session }: { session?: Session }) {
               </label>
               <small>{t('12–64 characters · maximum 72 bytes')}</small>
               <button>{register ? t('Create driver account') : t('Sign in')}</button>
-              <button type="button" className="outline" onClick={() => setRegister(!register)}>
-                {register ? t('Already registered?') : t('Register as a driver')}
-              </button>
+              <Link
+                className="btn outline"
+                to={register ? '/account' : '/signup'}
+                onClick={() => setError('')}
+              >
+                {register ? t('Already registered?') : t('Sign up')}
+              </Link>
             </form>
           )}
           <p role="alert">{t(error)}</p>
@@ -250,7 +255,9 @@ function Trip() {
           <Sample />
         </>
       ) : (
-        <Planner />
+        <Suspense fallback={<p>{t('Opening…')}</p>}>
+          <Planner />
+        </Suspense>
       )}
     </>
   )
@@ -367,27 +374,34 @@ function Sample() {
   )
 }
 function Spanner({ session }: { session?: Session }) {
-  const [text, set] = useState(''),
-    [preset, pick] = useState('Flat tyre'),
-    [draft, edit] = useState<string>(),
-    [msg, report] = useState(''),
-    [answer, setAnswer] = useState<z.infer<typeof analysisSchema>>(),
-    [danger, warn] = useState(false)
-  const summary = draft ?? t(preset)
-  const risk = isRisk(text + ' ' + (draft ?? preset)) || danger
-  async function analyze(data: FormData) {
-    report('Checking…')
+  const [text, setText] = useState('')
+  const [preset, pick] = useState('Other')
+  const [draft, edit] = useState<string>()
+  const summary = draft ?? (preset === 'Other' ? '' : t(preset))
+  const [answer, setAnswer] = useState<Exclude<SpannerResult, { risk: true }>>()
+  const [error, report] = useState('')
+  const [busy, wait] = useState(false)
+  const [danger, warn] = useState(false)
+  const risk = isRisk(text + ' ' + summary) || danger
+  async function ask(form: HTMLFormElement) {
+    if (busy || risk || !text.trim()) return
+    const data = new FormData(form)
+    data.set('language', lang())
+    data.set('consent', 'description-and-image')
+    wait(true)
     setAnswer(undefined)
+    report('')
     try {
-      const result = await api<z.infer<typeof analysisSchema> & { risk?: boolean }>('/spanner', data)
-      if (result.risk) warn(true)
+      const result = await api<SpannerResult>('/spanner', data)
+      if ('risk' in result) warn(true)
       else {
         setAnswer(result)
         edit(result.summary)
       }
-      report('')
     } catch (e) {
       report(errorText(e))
+    } finally {
+      wait(false)
     }
   }
   return (
@@ -398,18 +412,101 @@ function Spanner({ session }: { session?: Session }) {
           'Describe what you notice. Only a qualified person on site can assess whether the vehicle is safe to drive.',
         )}
       </p>
-      {risk && (
-        <div className="panel" role="alert">
-          {' '}
-          {t('Seek human assistance now. For immediate danger, contact emergency services.')}{' '}
-          <a className="link" href="/help">
-            {t('Open roadside help')}
-          </a>
-        </div>
-      )}
       <div className="grid">
-        <section className="panel">
-          <h2>{t('Issue summary')}</h2>
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void ask(e.currentTarget)
+          }}
+        >
+          <label>
+            {t('What do you notice?')}
+            <textarea
+              required
+              disabled={busy}
+              rows={5}
+              name="text"
+              maxLength={500}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value)
+                setAnswer(undefined)
+                warn(false)
+                report('')
+              }}
+            />
+          </label>
+          <label>
+            {t('Close-up only · exclude people, plates, landmarks and documents')}
+            <input
+              type="file"
+              name="image"
+              disabled={busy}
+              accept="image/png,image/jpeg"
+              onChange={() => {
+                setAnswer(undefined)
+                warn(false)
+                report('')
+              }}
+            />
+          </label>
+          {!risk &&
+            (session?.actor ? (
+              <>
+                <label>
+                  <input required disabled={busy} type="checkbox" name="agree" value="yes" />{' '}
+                  {t(
+                    'Send my description and optional photo to Google Gemini. Exclude personal information.',
+                  )}
+                </label>
+                <button disabled={busy || !text.trim()}>
+                  {t(busy ? 'Checking…' : 'Request observation')}
+                </button>
+              </>
+            ) : (
+              <div className="row">
+                <Link className="link" to="/account">
+                  {t('Sign in to request AI')}
+                </Link>
+                <Link className="btn outline" to="/signup">
+                  {t('Sign up')}
+                </Link>
+              </div>
+            ))}
+          <p role="alert">{t(error)}</p>
+        </form>
+        <section className="panel" aria-live="polite">
+          {risk ? (
+            <p role="alert">
+              {t('Seek human assistance now. For immediate danger, contact emergency services.')}
+            </p>
+          ) : answer ? (
+            <>
+              <div className="eyebrow">Google Gemini</div>
+              <h2>{answer.observation}</h2>
+              {answer.urgency === 'roadside' && (
+                <div role="status">
+                  <strong>{t('Roadside assistance recommended')}</strong>
+                  <p>
+                    {t(
+                      'Do not drive until the vehicle has been checked. If you are in immediate danger, contact emergency services.',
+                    )}
+                  </p>
+                </div>
+              )}
+              <p>{answer.uncertainty}</p>
+              <strong>{answer.question}</strong>
+              <hr />
+              <h3>{t('Issue summary')}</h3>
+              <p>{answer.summary}</p>
+            </>
+          ) : (
+            <>
+              <h2>{t('Issue summary')}</h2>
+              <p>{busy ? t('Checking…') : text || t('Describe a problem for your technician.')}</p>
+            </>
+          )}
           <label>
             {t('Choose a symptom')}{' '}
             <select
@@ -440,7 +537,7 @@ function Spanner({ session }: { session?: Session }) {
           <a className="link" href="/help">
             {t('Roadside help')}
           </a>
-          {session?.actor?.username === 'driver' && !risk && (
+          {session?.actor?.username === 'driver' && !!summary && !risk && (
             <button
               onClick={() => {
                 sessionStorage.setItem('issue', summary)
@@ -452,58 +549,6 @@ function Spanner({ session }: { session?: Session }) {
             </button>
           )}
         </section>
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!risk) void analyze(new FormData(e.currentTarget))
-          }}
-        >
-          <h2>{t('Optional AI observation')}</h2>
-          <label>
-            {t('What do you notice?')}{' '}
-            <textarea
-              required
-              name="text"
-              maxLength={500}
-              value={text}
-              onChange={(e) => {
-                set(e.target.value)
-                warn(false)
-                setAnswer(undefined)
-              }}
-            />
-          </label>
-          {!risk && (
-            <>
-              <label>
-                {t('Close-up only · exclude people, plates, landmarks and documents')}{' '}
-                <input type="file" accept="image/png,image/jpeg" name="image" />
-              </label>
-              <label>
-                <input type="checkbox" required name="consent" value="yes" />{' '}
-                {t('Send symptom keywords and this optional image to Google Gemini for analysis.')}
-              </label>
-              {session?.actor ? (
-                <button>{t('Request observation')}</button>
-              ) : (
-                <Link className="link" to="/account">
-                  {t('Sign in to request AI')}
-                </Link>
-              )}
-              <p role="status">{t(msg)}</p>
-              {answer && (
-                <p>
-                  {answer.observation}
-                  <br />
-                  {answer.uncertainty}
-                  <br />
-                  {answer.question}
-                </p>
-              )}
-            </>
-          )}
-        </form>
       </div>
     </>
   )
@@ -573,6 +618,7 @@ export default function Tools({ session }: { session?: Session }) {
       return <Trip />
     case '/garage':
       return <Garage session={session} />
+    case '/signup':
     case '/account':
       return <Account session={session} />
     case '/spanner':

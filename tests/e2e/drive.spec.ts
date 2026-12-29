@@ -127,20 +127,24 @@ test('lost POST, role handoff, race, disconnected chat and recovery', async ({ b
   await expect(winner.locator('li').last()).toContainText('Wheel changed')
   for (const p of [a, b, d, o]) await p.close()
 })
-test('planner, private copies and symptom fallback', async ({ page }) => {
+test('planner, sign-up, private copies and danger warning', async ({ page }) => {
   await page.goto(f.origin + '/trip')
-  await page.getByText('Sample trip', { exact: true }).click()
-  await expect(page.getByText('Litre Lens', { exact: true })).toBeVisible()
-  await expect(page.getByText('16 L · ₹1,600')).toBeVisible()
-  await page.getByLabel('Mileage').fill('0')
-  await expect(page.getByText('Enter positive values')).toBeVisible()
+  await page.getByRole('button', { name: 'Sample trip' }).click()
   await page.getByLabel('Search stations').fill('CCS2')
   await expect(page.locator('.choice')).toHaveCount(2)
   await page.getByText('View route map').click()
   await expect(page.locator('.leaflet-container')).toBeVisible()
+  await page.getByRole('button', { name: 'My route' }).click()
+  await page.getByLabel('Planned distance').fill('240')
+  await page.getByLabel('Mileage').fill('15')
+  await page.getByLabel('Fuel price').fill('100')
+  await expect(page.getByText('16 L · ₹1,600')).toBeVisible()
+  await page.getByLabel('Mileage').fill('0')
+  await expect(page.getByText('Enter positive values')).toBeVisible()
   await checkWidths(page)
   await page.goto(f.origin + '/account')
-  await page.getByText('Register as a driver').click()
+  await page.locator('form').getByText('Sign up').click()
+  await expect(page).toHaveURL(/signup$/)
   await page.getByLabel('Username').fill('fixture01')
   await page.getByLabel('Password').fill('fixture-pass-204')
   await page.getByRole('button', { name: 'Create driver account' }).click()
@@ -154,7 +158,26 @@ test('planner, private copies and symptom fallback', async ({ page }) => {
   await page.getByText('Store personal copy').click()
   await expect(page.getByText(/Expired/)).toBeVisible()
   await page.goto(f.origin + '/spanner')
-  await page.getByLabel('What do you notice?').fill('Smoke and fire')
+  await page.route('**/api/v1/spanner', (r) =>
+    r.fulfill({
+      json: {
+        urgency: 'roadside',
+        observation: 'The tyre looks flat.',
+        uncertainty: 'The cause of the air leak is unclear.',
+        question: 'Is the vehicle parked away from traffic?',
+        summary: 'Inspect the tyre.',
+      },
+    }),
+  )
+  await page.getByLabel('What do you notice?').fill('The tyre is leaking air while parked.')
+  await page.locator('input[name=agree]').check()
+  await page.getByRole('button', { name: 'Request observation' }).click()
+  await expect(page.getByText('The tyre looks flat.')).toBeVisible()
+  await expect(page.getByText('Roadside assistance recommended')).toBeVisible()
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Inspect the tyre.' })).toBeVisible()
+  await expect(page.getByText(/Seek human/)).toHaveCount(0)
+  await page.getByLabel('What do you notice?').fill('Flat tyre with smoke and fire')
+  await expect(page.getByRole('paragraph').filter({ hasText: 'Inspect the tyre.' })).toHaveCount(0)
   await expect(page.getByText(/Seek human/)).toBeVisible()
   await expect(page.getByText('Request observation')).toHaveCount(0)
 })

@@ -4,6 +4,7 @@ const entries = [
   'apps/api/start.ts',
   'apps/api/view.ts',
   'scripts/demo.ts',
+  'scripts/migrate.ts',
   'scripts/inventory.ts',
   'tests/api.test.ts',
 ]

@@ -1,4 +1,21 @@
+> **Historical reference.** For the 2.2 Supabase branch use [DEPLOYMENT.md](../DEPLOYMENT.md) and [the current README](../README.md). The database, billing and provider setup below describes earlier configurations.
+
 # DriveDoc upgrade and release record
+
+## 2.2 provider setup
+
+Keep MongoDB, private files, session secret and your existing `.env`. Never copy real keys into the client or commit them. For a fresh install, copy `.env.example` to `.env` and choose `DEMO=false` for a personal workspace. Set `ENABLE_AI=true`, `GEMINI_API_KEY` and an available `GEMINI_MODEL` for Smart Spanner. Sign up, enter a non-sensitive observation, check the consent box and submit. A missing key produces a configuration message. Set `ENABLE_WEATHER=true` for current temperatures.
+
+Run `npm.cmd ci`, `npm.cmd run build` and `npm.cmd start` from the extracted source folder with MongoDB running. Open http://localhost:3000/trip. Enter a city in each field. Verify the resolved places, road shape and distance. Check the Fuel and EV charging filters. A route can have no recorded chargers. Clear or edit the route to use manual fuel figures. The dispatch simulator stays separate and requires demo mode and seeded roles.
+
+| Server setting | Expected endpoint |
+| --- | --- |
+| PHOTON_URL | Photon search endpoint including /api/ |
+| OSRM_URL | OSRM base before /route/v1/driving. A configured ORS_API_KEY selects openrouteservice instead. |
+| OVERPASS_URL | Overpass interpreter URL accepting a data query parameter |
+| WEATHER_URL, WEATHER_API_KEY | Open-Meteo forecast endpoint and optional customer key |
+
+Local development uses public demonstration services by default. When the default Overpass service fails, one retry can send the same search area or rounded location to overpass-api.de. A custom OVERPASS_URL disables the mirror. Throttling is respected. They may throttle, fail, or have limited geographic coverage. Production disables the default public routing, city and station URLs. Configure approved or self-hosted services and review tile and weather licensing before commercial traffic. Check [tile usage](https://operations.osmfoundation.org/policies/tiles/), [Photon](https://github.com/komoot/photon), [routing](https://routing.openstreetmap.de/), [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) and [Open-Meteo terms](https://open-meteo.com/en/terms). Keep a single API instance for the session-bound route cache. Avoid recording location-bearing requests in proxy logs.
 
 ## 2.1 update · 29 December 2026
 

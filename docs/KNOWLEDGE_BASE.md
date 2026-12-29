@@ -1,6 +1,6 @@
-# DriveDoc 2.1 knowledge base
+# DriveDoc 2.2 knowledge base
 
-[Project README](../README.md) · [Interactive graph](knowledge-graph.html) · [Graph data](knowledge-graph.json) · [API reference](API.md) · [Migration and rollback](UPGRADE.md)
+[Project README](../README.md) · [Interactive graph](knowledge-graph.html) · [Graph data](knowledge-graph.json) · [API reference](API.md) · [Migration and rollback](../DEPLOYMENT.md)
 
 DriveDoc combines a public roadside location card, a trip planner, a private vehicle garage and a simulated dispatch workflow. **No case sends real assistance.** Use invented information in the shared demo. The help page opens the device dialler or share sheet only when requested.
 
@@ -9,18 +9,18 @@ DriveDoc combines a public roadside location card, a trip planner, a private veh
 | I want to… | Start here | Follow the code |
 | --- | --- | --- |
 | Explain my location without signing in | `/help` | [HTML](../apps/web/static/help.html) → [card builder](../apps/web/help.ts) → [offline cache](../apps/web/static/sw.js) |
-| Plan a journey using my own coordinates | `/trip` → My route | [Planner](../apps/web/Planner.tsx) → [LocationPanel](../apps/web/LocationPanel.tsx) → [map logic](../apps/web/location.mjs) → [directions](../apps/api/trip.ts) |
-| Practice with fictional stops and road times | `/trip` → Sample trip | [Sample component](../apps/web/Tools.tsx) → [schematic](../apps/web/TripMap.tsx) |
+| Plan a journey between two cities | `/trip` | [Planner](../apps/web/Planner.tsx) → [Map](../apps/web/LocationPanel.tsx) → [Providers](../apps/api/trip.ts) → [Station ranking](../apps/api/corridor.ts) |
+| Create a driver account | `/signup` | [Account](../apps/web/Tools.tsx) → [Register](../apps/api/start.ts) |
 | Manage a personal vehicle or renewal | `/account` → `/garage` | [Forms](../apps/web/Tools.tsx) → [file and vehicle handlers](../apps/api/files.ts) |
-| Describe a symptom | `/spanner` | [Picker and AI form](../apps/web/Tools.tsx) → [shared rules](../packages/contracts/index.ts) → [optional adapter](../apps/api/files.ts) |
+| Describe a symptom | `/spanner` | [Form](../apps/web/Tools.tsx) → [Consent and image](../apps/api/files.ts) → [Gemini](../apps/api/gemini.ts) |
 | Coordinate a simulated breakdown | `/demo`, `/ops`, `/jobs` | [Workspace](../apps/web/Cases.tsx) → [incident rules](../apps/api/incidents.ts) → [database](../apps/api/models.ts) |
 | Inspect a limited shared view | `/status#…` | [Shared view](../apps/web/Cases.tsx) → [token check](../apps/api/incidents.ts) |
 | Change navigation, animation or languages | `/` | [Shell](../apps/web/main.tsx) · [Scene](../apps/web/Scene.tsx) · [Language preference](../apps/web/language.ts) |
-| Find speed, illustrative soot estimates or the film | `/tools`, `/about` | [Other screens](../apps/web/Tools.tsx) |
+| Find GPS speed or the film | `/tools`, `/about` | [Other screens](../apps/web/Tools.tsx) |
 
 ## Run and upgrade
 
-Use the project root with Node.js 22.14 or newer, npm and local MongoDB. The supported local setup and configuration table are in the [README](../README.md). For a fresh development install, run `npm.cmd ci` and `npm.cmd run demo`. Demo builds, prepares four accounts and starts the application. For an existing seeded installation, rebuild and restart without reseeding.
+Use the project root with Node.js 24.24.0, npm and local PostgreSQL 17. The supported local setup and configuration table are in the [README](../README.md). For a fresh development install, run `npm.cmd ci` and `npm.cmd run demo`. After starting PostgreSQL, demo builds, migrates the schema, prepares four accounts and starts the application. For an existing seeded installation, rebuild and restart without reseeding.
 
 ```powershell
 npm.cmd run build
@@ -38,20 +38,22 @@ npm.cmd start
 Both ports can serve the same `dist` folder and share the same database. Browser cookies for localhost can also cross ports. Use separate browser profiles for different roles. Restart old processes to load changed endpoints and response headers. Always open the exact configured origin.
 
 - [Compilation](../scripts/compile.cjs) writes the server to `.server`. [Vite](../vite.config.ts) writes the main application to `dist`. The [help build](../scripts/help.cjs) bundles the standalone page separately.
-- [server.js](../server.js) loads the compiled API. [start.ts](../apps/api/start.ts) serves approved public assets, browser routes, HTTP endpoints and Socket.IO. `/live` checks the process. `/ready` checks the database and index initialization.
-- Version 2.1 adds a route method and changes browser assets. It introduces no database migration. Preserve the existing private directory, session secret and database. Do not run reset as part of an upgrade.
+- [server.js](../server.js) loads the compiled API. [start.ts](../apps/api/start.ts) serves approved public assets, browser routes, HTTP endpoints and Socket.IO. `/live` checks the process. `/ready` checks the runtime role, schema version and private bucket.
+- Use a separate database and bucket for 2.2. Preserve all original 2.1 data in place. Follow the [SQL Editor instructions](../DEPLOYMENT.md#database-and-bucket).
 - Keep the old `public` and `.legacy` trees outside the served application. For older uploads, follow [offline inventory and recovery](UPGRADE.md). Back up the database and matching file directory together before a deployment or rollback.
 
 ## Location and provider boundaries
+
+The hosted preview disables external search, routing, forecasts, stations and Gemini. Visible map tiles are fetched by the browser. The table describes data flow when the optional local adapters are enabled.
 
 | Action | What leaves the page | Failure behavior |
 | --- | --- | --- |
 | Fill a card on `/help` | No card contents go to the DriveDoc API. Copy or share explicitly sends text to the clipboard or chosen app. | Type a landmark, road and direction if GPS fails. |
 | Open the planner map, start GPS or set a pin | The browser requests visible tiles from OpenStreetMap. The viewed area can be inferred from tile IDs. | Tile failure shows a retry control. The numeric pin and manual calculator still work. |
-| Find fuel and EV stops | The browser sends a rounded point to Overpass. The radius is 4 km and the result limit is 40. | An empty result, a provider error and throttling have different messages. No availability or road access is guaranteed. |
-| Get driving route | The browser sends two exact points to DriveDoc. The server passes them to OpenRouteService with its private key. | Missing key, invalid input, throttling and failed requests leave manual distance available. |
-| Check current temperatures | The server requests two fixed city readings from Open-Meteo when enabled. | The dated sample stays labelled. |
-| Request an AI observation | With consent, an authenticated request sends text and an optional close-up to the server. It forwards allowlisted symptom words and an optional re-encoded image to Gemini. | The editable symptom picker works independently. The keyword list for provider input currently uses English. |
+| Find fuel and EV stops | The server submits a rounded location (4 km radius) or a bounding box or simplified route (1.6 km corridor) to Overpass. | Empty, throttled and failed searches are distinct. Mapped stations have no availability guarantee. |
+| Get driving route | City names go to Photon on submit. Selected coordinates go to OSRM or openrouteservice via DriveDoc. | A failed route leaves manual fuel inputs available. |
+| Check temperatures | When enabled, the server sends the two selected endpoints rounded to two decimals to Open-Meteo. | The route remains usable. |
+| Request an AI observation | With sign-in and consent, the server sends the entire description and optional re-encoded image to Gemini. | Errors leave the draft intact. Hazard flags show human help. |
 
 ### Trace a trip
 
@@ -60,18 +62,18 @@ Both ports can serve the same `dist` folder and share the same database. Browser
 3. Nearby search rounds the point to three decimal places. The result caption retains the submitted point and retrieval time even when GPS moves. The normal cooldown is 10 seconds and HTTP 429 extends it to 60 seconds. A GPS update alone never starts a search.
 4. The driving route uses the submitted point as a snapshot. A successful response supplies a GeoJSON LineString and kilometres from the provider. Leaflet fits its bounds. Editing the destination or changing the manual start clears the route. The previous manual distance is retained. No straight-line ETA is inferred.
 5. Litre Lens calculates litres as kilometres divided by km/L, then multiplies by the price per litre. With 240 km, 15 km/L and ₹100/L the result is 16 L and ₹1,600. Tolls are excluded.
-6. The Sample trip switch opens a separate fictional itinerary. Switching views unmounts the planner. Save any figures you need first. The demonstration setting `DEMO_ROUTING` only affects simulated road times.
+6. Station search uses a session-bound ID. The process retains only a simplified route for up to ten minutes. Stops are ordered by estimated position. Cross-road distances do not measure a driving detour. No route reaches the simulation.
 
-The 2.0 planner drew a schematic in a 320 px container with no street layer. The new location panel lazy-loads Leaflet CSS, uses a responsive map and observes size changes. The server allows the tile host for images and Overpass for connections. The help cache contains neither. Review the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/) and [routing endpoint migration](https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912) before deploying at scale.
+The browser requests visible tiles from OpenStreetMap. All other trip calls use the same-origin API. See [provider setup](UPGRADE.md#22-provider-setup).
 
 ## Identity and data ownership
 
-[Configuration](../apps/api/config.ts) scopes storage to the database name. Local development defaults to `drivedoc_demo`. The deployment guard requires `drivedoc_live` and an HTTPS origin in production. Use a private session secret and keep provider credentials out of client builds.
+[Configuration](../apps/api/config.ts) scopes storage to the database name. Local development defaults to `drivedoc_demo`. The deployment guard checks the project reference, restricted PostgreSQL role, schema, HTTPS origin, private bucket, TLS and demo flag. Use a private session secret and keep provider credentials out of client builds.
 
 | Record | Owner and lifespan | Invariant |
 | --- | --- | --- |
 | User and session | Registered driver or seeded demo identity. Session lifetime is eight hours. | Read `GET /api/v1/session` for CSRF. Login rotates the session. Send the current token and matching origin on mutations. |
-| Vehicle and garage document | Signed-in driver | MongoDB stores metadata. Private bytes live under the database-specific private directory. An owner can mark renewal or delete the copy. |
+| Vehicle and garage document | Signed-in driver | PostgreSQL stores metadata. Supabase stores production bytes under random keys. A persistent cleanup queue retries failed removals. Local files use a database-specific private directory. An owner can mark renewal or delete the copy. |
 | Incident | Demo driver, owning operator and authorized responders | One conditional write changes status, version and timeline. Only the latest 100 events are retained. |
 | CaseMessage | Authorized case participants | Each case has unique message IDs and sequence numbers. A retry reuses the same message ID and content. |
 | Case attachment | Scope follows current case access | Downloads require authorization. Production uploads await review. A public URL cannot be used to retrieve the file. |
@@ -81,7 +83,7 @@ Garage uploads accept a single matching PDF, JPEG or PNG up to 5 MiB. Expiry use
 
 ## Run the simulation
 
-Use separate contexts for `driver`, `desk`, `ravi` and `nila`. Registration creates a personal driver account. The seeded driver is the one that can open a simulated case.
+Set `DEMO=true`, seed the local demo and restart before trying this workflow. Use separate contexts for `driver`, `desk`, `ravi` and `nila`. Registration creates a personal driver account. The seeded driver is the one that can open a simulated case.
 
 ```mermaid
 stateDiagram-v2
@@ -117,22 +119,30 @@ Update [main copy](../apps/web/translations.ts), [map strings](../apps/web/strin
 
 The service worker uses `dd-help-v21` for `/help`, `/help.css`, `/help.js` and `/mark.svg`. Visit online and wait for installation before testing offline reload. The form is intentionally empty after reload. With JavaScript disabled the dialler links remain visible.
 
-The [scene](../apps/web/Scene.tsx) samples distance along the same curved lane as the car. The [wheel component](../apps/web/RollingWheel.tsx) steers the front hubs around Y. Each axle rotates around local X by `−distance / radius` radians. Radius is 0.36 scene units. Reversing along the path reverses rotation. Camera-only movement contributes no distance. Reduced motion and unavailable WebGL use a static poster. The scene renders on demand. On resume the effect must explicitly request a new frame or the car can remain paused. A Chrome frame comparison confirmed that motion stopped and resumed, and replay restarted the full scene. [Two-sided wheel inspection](screens/wheels.webm) shows the isolated production wheel component moving one revolution, pausing and reversing.
+The [scene](../apps/web/Scene.tsx) advances at 3.6 units per second with elapsed frame time capped for stability. The roadway repeats every 120 units. The [wheel component](../apps/web/RollingWheel.tsx) rotates about local X using accumulated arc length divided by wheel radius. Scrolling moves the camera. Motion suspends outside the visible scene.
 
 ## Troubleshooting
 
 | Symptom | First checks |
 | --- | --- |
-| Web page works but API returns 503 | Compare `/live` and `/ready`. Check MongoDB, the URI database name and index initialization. |
+| Web page works but API returns 503 | Compare `/live` and `/ready`. Check schema v1, login permissions, pooler, TLS and private bucket. |
 | A mutation returns 403 | Check hostname and port against ORIGIN, then reload the session. Confirm the current role and case membership. |
-| Planner has no streets | Open the map or set a pin. Inspect the tile request, its hostname and the response CSP. Restart the server after a rebuild. Sample trip deliberately uses a schematic. |
-| No driving route button | Inspect `GET /api/v1/trip/providers`. Configure ORS_API_KEY on the server, restart and check again. Manual distance requires no key. |
+| Planner has no streets | Inspect tile request errors, network access and image CSP. The route geometry, fuel estimate and list remain independent. |
+| Driving route disabled | Check `GET /api/v1/trip/providers` and the server configuration. Production uses manual and sample mode. Development can use explicit OSRM_URL and PHOTON_URL endpoints. |
 | No nearby stations | Verify the displayed search point, GPS freshness and provider status. Wait for the cooldown and search explicitly again. |
 | Operator cannot assign | Take the case, confirm the location as the driver and check eligibility and the current version. |
 | A document stays in review | Inspect the quarantine process and matching file store. Production release needs an operational scanning and review process. |
 | Offline help shows an earlier translation | Reopen online on the same origin and wait for the service worker update. Confirm the active cache version. |
 
-## Verification record
+## Verification for 2.2
+
+The 2.2 branch is based on 2.1 commit `7c07049`. Windows checks use disposable PostgreSQL 17 databases and Chrome. The Node tests exercise authentication rotation, persisted sessions, isolated files, simulated assignment and chat, provider fallbacks and an HTTP double for private Storage. Playwright covers manual trip input, provider failures, GPS, offline help, signup, handoff and continuous motion.
+
+The preview migration creates eight tables in a private schema. The server owns authorization. Incident state is a bounded JSONB timeline with indexed derived fields. Message sequence and client IDs prevent duplicate delivery. The server queues object cleanup before upload and during metadata deletion. Production files remain quarantined pending a separate review workflow. Never use real driver information in the preview.
+
+A successful local suite cannot establish hosted readiness. See [release checks](../DEPLOYMENT.md#release-checks) and [the hosted verification script](../scripts/verify-preview.cjs).
+
+## Historical verification record for 2.1
 
 The local Windows run on 29 December 2026 used disposable databases and temporary private files for integration tests. [Fixtures](../tests/fixture.ts) disable live optional providers. Keep ports 32481 through 32484 free while testing.
 

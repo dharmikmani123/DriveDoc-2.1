@@ -1,14 +1,14 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "nodes": [
     {
       "id": "app",
-      "label": "DriveDoc 2.1",
+      "label": "DriveDoc 2.2",
       "group": "Interface",
       "paths": [
         "apps/web/main.tsx"
       ],
-      "description": "The React shell selects a screen by path, fetches the session away from home and owns navigation, language and daylight mode."
+      "description": "React shell, session, navigation, language, theme and visible sign-up."
     },
     {
       "id": "help",
@@ -47,7 +47,7 @@
       "paths": [
         "apps/web/Scene.tsx"
       ],
-      "description": "A scroll playhead drives the camera. Lane distance follows the car position. Reduced motion and unsupported WebGL use the poster."
+      "description": "Continuous driving along a periodic road. Scroll changes camera angle. Reduced motion uses a poster."
     },
     {
       "id": "wheels",
@@ -66,7 +66,7 @@
       "paths": [
         "apps/web/Planner.tsx"
       ],
-      "description": "/trip accepts a starting point and a destination. A requested road distance takes precedence over the saved manual input until cleared."
+      "description": "Two cities, coordinates or a GPS start. Route distance populates the fuel calculator. Stops and weather load independently."
     },
     {
       "id": "map",
@@ -81,13 +81,12 @@
     },
     {
       "id": "sample",
-      "label": "Sample itinerary",
+      "label": "Sample route",
       "group": "Interface",
       "paths": [
-        "apps/web/Tools.tsx",
         "apps/web/TripMap.tsx"
       ],
-      "description": "The fictional coastal itinerary includes sample stops, weather and a schematic. The operator map also uses this schematic component."
+      "description": "Fictional route for the trip planner and simulation when live routing is unavailable."
     },
     {
       "id": "tools",
@@ -96,7 +95,7 @@
       "paths": [
         "apps/web/Tools.tsx"
       ],
-      "description": "/tools has an optional GPS speed readout and an illustrative soot estimate. /about plays the bundled coastal clip."
+      "description": "Passenger GPS speed, emissions and optional highway clip."
     },
     {
       "id": "login",
@@ -105,7 +104,7 @@
       "paths": [
         "apps/web/Tools.tsx"
       ],
-      "description": "/account registers drivers or starts a session. Local demo roles use separate fictional identities."
+      "description": "Driver registration at /signup and sign-in at /account."
     },
     {
       "id": "garage",
@@ -123,7 +122,7 @@
       "paths": [
         "apps/web/Tools.tsx"
       ],
-      "description": "/spanner offers editable symptoms. Recognised danger terms show a help link. AI requires sign-in and consent."
+      "description": "Free text and optional photograph with consent. Danger warnings direct users to human help."
     },
     {
       "id": "desk",
@@ -204,9 +203,10 @@
       "label": "Trip adapter",
       "group": "Service",
       "paths": [
-        "apps/api/trip.ts"
+        "apps/api/trip.ts",
+        "apps/api/corridor.ts"
       ],
-      "description": "GET provider flags and fixed-pair routes. POST /trip/route validates two points, limits traffic and validates the returned GeoJSON."
+      "description": "Provider configuration, city search, road geometry, location and corridor searches, endpoint temperatures."
     },
     {
       "id": "cases",
@@ -242,28 +242,30 @@
       "label": "AI adapter",
       "group": "Service",
       "paths": [
-        "apps/api/files.ts"
+        "apps/api/files.ts",
+        "apps/api/gemini.ts"
       ],
-      "description": "Optional server integration accepts a small keyword set and an optional processed image. It validates the response and returns a fallback on failure."
+      "description": "Authenticated, consented full description and optional re-encoded photograph. Validate Gemini output and suppress hazardous responses."
     },
     {
       "id": "db",
-      "label": "MongoDB",
+      "label": "Supabase PostgreSQL",
       "group": "Data",
       "paths": [
-        "apps/api/models.ts"
+        "apps/api/models.ts",
+        "migrations/001_initial.sql"
       ],
-      "description": "User, Incident, CaseMessage, FileRecord and Vehicle models plus the sessions collection. Indexes protect case and message identity."
+      "description": "Private schema with eight tables. Transactions serialize incident updates. Sessions, message order and cleanup intents survive restarts."
     },
     {
       "id": "private",
-      "label": "Private directory",
+      "label": "Private Storage",
       "group": "Data",
       "paths": [
-        "apps/api/config.ts",
-        "apps/api/files.ts"
+        "apps/api/storage.ts",
+        "apps/api/object-store.ts"
       ],
-      "description": "PRIVATE_DIR is scoped to the database outside public assets. Back up both the database and matching bytes."
+      "description": "Server-only requests use UUID keys in drivedoc-private. Local development uses isolated folders. Production downloads require review."
     },
     {
       "id": "tiles",
@@ -281,7 +283,7 @@
       "paths": [
         "apps/web/location.mjs"
       ],
-      "description": "Explicit fuel and EV searches send coordinates rounded to three decimals. Results describe mapped places without availability guarantees."
+      "description": "Server requests fuel and charging locations near a rounded point or simplified road. No availability feed."
     },
     {
       "id": "ors",
@@ -299,7 +301,7 @@
       "paths": [
         "apps/api/trip.ts"
       ],
-      "description": "ENABLE_WEATHER enables an explicit current temperature lookup for Chennai and Puducherry in the sample view."
+      "description": "When enabled, sends rounded route endpoints for current temperature."
     },
     {
       "id": "gemini",
@@ -325,13 +327,14 @@
     },
     {
       "id": "config",
-      "label": "Environment",
+      "label": "Environment guards",
       "group": "Operations",
       "paths": [
-        ".env.example",
-        "apps/api/config.ts"
+        "apps/api/config.ts",
+        "apps/api/settings.ts",
+        ".env.example"
       ],
-      "description": "Local defaults use loopback and drivedoc_demo. Production requires explicit settings, HTTPS and drivedoc_live."
+      "description": "Validate the project, pooler identity, TLS, origin, private bucket and demo restriction."
     },
     {
       "id": "seed",
@@ -363,9 +366,80 @@
         "tests/migration.ts",
         "tests/e2e/drive.spec.ts",
         "tests/e2e/planner.spec.ts",
-        "tests/e2e/surface.spec.ts"
+        "tests/e2e/surface.spec.ts",
+        "tests/preview.ts"
       ],
       "description": "Random test databases isolate API and browser checks. Provider mocks cover failures and coordinate order without live credentials."
+    },
+    {
+      "id": "osrm",
+      "label": "OSRM",
+      "group": "Provider",
+      "paths": [
+        "apps/api/trip.ts"
+      ],
+      "description": "Configurable server-side OSRM endpoint. Off until explicitly configured in development."
+    },
+    {
+      "id": "photon",
+      "label": "Photon",
+      "group": "Provider",
+      "paths": [
+        "apps/api/trip.ts"
+      ],
+      "description": "Configurable server-side Photon endpoint. Off until explicitly configured in development."
+    },
+    {
+      "id": "deploy",
+      "group": "Operations",
+      "label": "Render Free preview",
+      "description": "One web service. Manual deployments, generated session secret, independent liveness and dependency readiness.",
+      "paths": [
+        "render.yaml",
+        "DEPLOYMENT.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "sql",
+      "group": "Operations",
+      "label": "Schema and grants",
+      "description": "SQL Editor setup with a restricted runtime role, one-time login issuance and read-only validation.",
+      "paths": [
+        "migrations/001_initial.sql",
+        "migrations/002_runtime.sql",
+        "migrations/003_issue_login.sql",
+        "migrations/004_verify.sql",
+        "scripts/migrate.ts"
+      ]
+    },
+    {
+      "id": "queue",
+      "group": "Data",
+      "label": "Cleanup queue",
+      "description": "Persist object keys before storage changes. Retry failed removals in small batches.",
+      "paths": [
+        "apps/api/files.ts",
+        "apps/api/storage.ts"
+      ]
+    },
+    {
+      "id": "sessions",
+      "group": "Data",
+      "label": "Server sessions",
+      "description": "PostgreSQL sessions expire after eight hours. Login rotates session identifiers and CSRF tokens.",
+      "paths": [
+        "apps/api/start.ts"
+      ]
+    },
+    {
+      "id": "smoke",
+      "group": "Operations",
+      "label": "Preview checks",
+      "description": "Validate HTTPS, restrictions, synthetic authentication, garage and quarantine on the deployed service.",
+      "paths": [
+        "scripts/verify-preview.cjs"
+      ]
     }
   ],
   "edges": [
@@ -441,11 +515,6 @@
     },
     {
       "from": "trip",
-      "relation": "switches to",
-      "to": "sample"
-    },
-    {
-      "from": "trip",
       "relation": "calculates fuel via",
       "to": "schema"
     },
@@ -461,18 +530,8 @@
     },
     {
       "from": "map",
-      "relation": "searches",
-      "to": "poi"
-    },
-    {
-      "from": "map",
       "relation": "updates labels via",
       "to": "lang"
-    },
-    {
-      "from": "sample",
-      "relation": "requests weather via",
-      "to": "router"
     },
     {
       "from": "login",
@@ -743,6 +802,86 @@
       "from": "verify",
       "relation": "checks coordinate order in",
       "to": "router"
+    },
+    {
+      "relation": "queries for stations",
+      "to": "poi",
+      "from": "router"
+    },
+    {
+      "relation": "routes via",
+      "to": "osrm",
+      "from": "router"
+    },
+    {
+      "relation": "resolves cities with",
+      "to": "photon",
+      "from": "router"
+    },
+    {
+      "from": "deploy",
+      "relation": "runs",
+      "to": "build"
+    },
+    {
+      "from": "deploy",
+      "relation": "requires",
+      "to": "config"
+    },
+    {
+      "from": "deploy",
+      "relation": "verifies",
+      "to": "smoke"
+    },
+    {
+      "from": "sql",
+      "relation": "initializes",
+      "to": "db"
+    },
+    {
+      "from": "config",
+      "relation": "restricts",
+      "to": "sql"
+    },
+    {
+      "from": "files",
+      "relation": "schedules",
+      "to": "queue"
+    },
+    {
+      "from": "queue",
+      "relation": "removes",
+      "to": "private"
+    },
+    {
+      "from": "db",
+      "relation": "persists",
+      "to": "queue"
+    },
+    {
+      "from": "auth",
+      "relation": "rotates",
+      "to": "sessions"
+    },
+    {
+      "from": "db",
+      "relation": "stores",
+      "to": "sessions"
+    },
+    {
+      "from": "smoke",
+      "relation": "checks",
+      "to": "auth"
+    },
+    {
+      "from": "smoke",
+      "relation": "checks",
+      "to": "private"
+    },
+    {
+      "from": "trip",
+      "relation": "displays",
+      "to": "sample"
     }
   ]
 }

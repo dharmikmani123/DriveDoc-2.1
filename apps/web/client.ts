@@ -13,12 +13,13 @@ export async function api<T = unknown>(
   const headers: Record<string, string> = { 'X-CSRF': csrf }
   if (!form && body !== undefined) headers['Content-Type'] = 'application/json'
   if (key) headers['Idempotency-Key'] = key
+  const timeout = AbortSignal.timeout(path === '/trip/stops' ? 26000 : 21000)
   const r = await fetch('/api/v1' + path, {
     method,
     headers,
     body: form ? body : JSON.stringify(body),
     cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   const result = await r.json().catch(() => ({ error: 'Server unavailable' }))
   if (!r.ok) throw Object.assign(Error(result.error || 'Connection error'), { status: r.status })

@@ -1,4 +1,5 @@
 import './migration'
+import './preview'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -150,10 +151,10 @@ test('isolated incident, auth, files, history and socket lifecycle', { timeout: 
   await step(o, 'review', 0)
   await step(o, 'offer', 1, 409)
   await step(d, 'correct', 1)
-  const people = f.client.db().collection('users')
-  await people.updateOne({ username: 'nila' }, { $set: { available: false } })
+
+  await f.client.query("UPDATE drivedoc.users SET available=false WHERE username='nila'")
   await step(o, 'offer', 2, 409)
-  await people.updateOne({ username: 'nila' }, { $set: { available: true } })
+  await f.client.query("UPDATE drivedoc.users SET available=true WHERE username='nila'")
   await step(o, 'offer', 2)
   assert.equal((await b.call('/cases'))[0].location, undefined)
   const socket = d.socket()
@@ -187,10 +188,7 @@ test('isolated incident, auth, files, history and socket lifecycle', { timeout: 
   await step(o, 'offer', 6)
   await step(b, 'decline', 7)
   await step(b, 'accept', 8, 409)
-  await f.client
-    .db()
-    .collection('incidents')
-    .updateMany({}, { $set: { deadline: 1 } })
+  await f.client.query("UPDATE drivedoc.incidents SET state=jsonb_set(state,'{deadline}','1')")
   await step(a, 'accept', 8, 409)
   await step(o, 'expire', 8)
   await step(o, 'offer', 9)
@@ -205,10 +203,7 @@ test('isolated incident, auth, files, history and socket lifecycle', { timeout: 
   await d.call(path + '/share', { revoke: true })
   await two.call('/status', { token }, 404)
   const live = (await d.call(path + '/share', { revoke: false })).token
-  await f.client
-    .db()
-    .collection('incidents')
-    .updateMany({}, { $set: { until: 1 } })
+  await f.client.query('UPDATE drivedoc.incidents SET share_until=1')
   await two.call('/status', { token: live }, 404)
   function form(ok = true) {
     const form = new FormData()
@@ -225,12 +220,10 @@ test('isolated incident, auth, files, history and socket lifecycle', { timeout: 
   assert.ok(existsSync(dir))
   assert.deepEqual(readdirSync(dir), ['session.key'])
   // Force a metadata failure after the byte write in this isolated database.
-  await f.client
-    .db()
-    .command({ collMod: 'privatefiles', validator: { testFailure: { $exists: true } } })
+  await f.client.query('ALTER TABLE drivedoc.files ADD CONSTRAINT reject_test CHECK (false)')
   await one.call('/files', form(), 500)
   assert.deepEqual(readdirSync(dir), ['session.key'])
-  await f.client.db().command({ collMod: 'privatefiles', validator: {} })
+  await f.client.query('ALTER TABLE drivedoc.files DROP CONSTRAINT reject_test')
   const file = await one.call('/files', form())
   const url = '/files/' + file._id
   assert.equal((await two.call('/garage')).documents.length, 0)
@@ -239,6 +232,9 @@ test('isolated incident, auth, files, history and socket lifecycle', { timeout: 
   await two.call(url, { done: true }, 403, undefined, 'PATCH')
   await two.call(url, undefined, 403, undefined, 'DELETE')
   await one.call(url)
+  await f.client.query('UPDATE drivedoc.files SET quarantine=true WHERE _id=$1', [file._id])
+  await one.call(url, undefined, 403)
+  assert.equal((await f.client.query('SELECT count(*)::int AS n FROM drivedoc.cleanup')).rows[0].n, 0)
   await one.call(url, undefined, 200, undefined, 'DELETE')
   await one.call('/spanner', { text: 'tyre', consent: 'yes' }, 503)
   assert.equal((await one.call('/spanner', { text: 'fire' })).risk, true)

@@ -45,7 +45,7 @@ test('keyboard, reduced-motion, 3D fallback and mobile layout', async ({ browser
   }
 })
 
-test('the 3D scene stops on pause and schedules new frames on play', async ({ page }) => {
+test('the 3D scene keeps running after the old end time', async ({ page }) => {
   const env = await fixture(32483)
   try {
     await page.setViewportSize({ width: 390, height: 760 })
@@ -55,10 +55,14 @@ test('the 3D scene stops on pause and schedules new frames on play', async ({ pa
     })
     await page.goto(env.origin)
     await expect(page.locator('canvas')).toBeVisible()
-    // Sample only the car and road. The play icon itself must not count as motion.
+
     const frame = () => page.screenshot({ clip: { x: 10, y: 440, width: 365, height: 230 } })
     const first = await frame()
     await expect.poll(async () => (await frame()).equals(first)).toBe(false)
+
+    await page.waitForTimeout(11500)
+    const later = await frame()
+    await expect.poll(async () => (await frame()).equals(later)).toBe(false)
     await page.getByRole('button', { name: 'Pause scene' }).click()
     await page.evaluate(
       () =>
@@ -76,7 +80,7 @@ test('the 3D scene stops on pause and schedules new frames on play', async ({ pa
         return matches
       })
       .toBeGreaterThanOrEqual(2)
-    await page.getByRole('button', { name: 'Play scene' }).click()
+    await page.getByRole('button', { name: 'Play scene', exact: true }).click()
     await expect.poll(async () => (await frame()).equals(paused)).toBe(false)
   } finally {
     await env.close()

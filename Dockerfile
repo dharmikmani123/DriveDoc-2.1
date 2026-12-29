@@ -13,6 +13,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev && mkdir /private && chown node:node /private
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/.server ./.server
+COPY migrations ./migrations
 COPY server.js view-messages.js ./
 USER node
 ENV PRIVATE_DIR=/private BIND_HOST=0.0.0.0

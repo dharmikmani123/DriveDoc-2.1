@@ -10,3 +10,6 @@
 !tsconfig.json
 !server.js
 !view-messages.js
+
+!migrations/
+!migrations/**

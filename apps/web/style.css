@@ -204,7 +204,14 @@ nav a:hover,
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, #07111dfc 0%, #091422ed 24%, #091421b8 38%, #07121b23 62%, transparent 85%),
+    linear-gradient(
+      90deg,
+      #07111dfc 0%,
+      #091422ed 24%,
+      #091421b8 38%,
+      #07121b23 62%,
+      transparent 85%
+    ),
     linear-gradient(0deg, #07121cef, transparent 24%);
 }
 .shot {
@@ -814,4 +821,122 @@ html:not(:lang(en)) .panel h2 {
     min-height: 100svh;
     padding-bottom: 80px;
   }
+}
+.signup {
+  font-size: 15px;
+  border-radius: 26px;
+  min-height: 44px;
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .signup {
+    display: none;
+  }
+  .mobileAccount {
+    display: flex;
+  }
+}
+.route-form {
+  margin-bottom: 20px;
+}
+.route-form form {
+  grid-template-columns: 1fr 1fr auto;
+  align-items: start;
+  margin-bottom: 14px;
+}
+.route-form form label {
+  margin: 0;
+  min-width: 0;
+}
+.route-form input,
+.route-form select {
+  margin-top: 8px;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.route-form span {
+  font-weight: 650;
+}
+.route-form form button {
+  margin-top: 32px;
+}
+.route-form [role='status']:not(:empty) {
+  margin: 14px 0;
+  color: var(--amber);
+}
+.day .route-form [role='status'] {
+  color: #86350b;
+}
+.route-summary {
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.route-summary b {
+  font-size: 24px;
+  color: var(--teal);
+}
+.route-summary small a {
+  text-decoration: underline;
+}
+.planner .grid {
+  margin-block: 20px;
+}
+.planner .grid > section {
+  min-width: 0;
+}
+.stoplist {
+  max-height: 355px;
+  overflow: auto;
+  margin-top: 15px;
+  display: grid;
+  gap: 10px;
+}
+.stoplist button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.stoplist small {
+  display: block;
+  color: var(--sub);
+  font-weight: 400;
+}
+.stoplist svg {
+  flex: none;
+  color: var(--teal);
+}
+.planner .modes {
+  flex-wrap: wrap;
+}
+@media (max-width: 825px) {
+  .route-form form {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .route-form form button {
+    margin-top: 0;
+  }
+  .planner .modes button {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .planner .grid {
+    grid-template-columns: 100%;
+  }
+}
+
+.route-form .endpoint {
+  min-width: 0;
+}
+.endpoint details {
+  font-size: 14px;
+  margin-top: 8px;
+  color: var(--teal);
+}
+.endpoint summary {
+  cursor: pointer;
 }

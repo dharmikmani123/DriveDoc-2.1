@@ -6,29 +6,23 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 gsap.registerPlugin(ScrollTrigger)
 const V = T.Vector3
-const bend = (d: number) => 10 * Math.sin(d / 36) - 0.17 * d
-const path = new T.CatmullRomCurve3(
-  Array.from({ length: 100 }, (_, i) => new V(bend(i * 4 - 40), 0, 40 - i * 4)),
-)
-function at(d: number, x = 0, h = 0) {
-  const p = path.getPoint((d + 40) / 396)
-  return p.add(new V(x, h, 0))
-}
-// Parameter d tracks the road's longitudinal axis. Integrate the curved lane once
-// so reverse scroll and replay sample exactly the same wheel orientation.
-function carPoint(d: number) {
-  return at(d, 2.55 + 0.25 * T.MathUtils.smoothstep(d, 12, 15), 0.018)
-}
+// Every longitudinal detail repeats after 120 units, including the road tangent.
+const period = 120
+const bend = (d: number) => 2.6 * Math.sin((d / period) * Math.PI * 2)
+const at = (d: number, x = 0, h = 0) => new V(bend(d) + x, h, -d)
+const carPoint = (d: number) => at(d, 2.55, 0.018)
 const arc = [0]
-for (let i = 1; i <= 1500; i++)
+for (let i = 1; i <= period * 100; i++)
   arc.push(arc[i - 1] + carPoint(i / 100).distanceTo(carPoint((i - 1) / 100)))
 function laneDistance(d: number) {
-  const i = Math.min(Math.floor(d * 100), 1499)
+  const i = Math.min(Math.floor(d * 100), arc.length - 2)
   return T.MathUtils.lerp(arc[i], arc[i + 1], d * 100 - i)
 }
-type Motion = { paused: boolean; replay: number; onEnd: (v: boolean) => void }
+type Motion = { paused: boolean }
 function world() {
   const root = new T.Group()
+  const horizon = new T.Group()
+  root.add(horizon)
   let seed = 912
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const basic = (color: string) => new T.MeshBasicMaterial({ color, side: T.DoubleSide })
@@ -87,16 +81,17 @@ function world() {
  gl_FragColor=vec4(sky,1.);}`,
     }),
   )
-  root.add(sky)
+  horizon.add(sky)
   box(root, [620, 0.1, 640], [0, -1.45, -100], '#496a82', true)
-  batch(
+  const waves = batch(
     [1.8, 0.025, 0.045],
     '#e9af89',
     Array.from({ length: 640 }, () => new V(7 + rand() * 48, -1.38, -rand() * 160)),
   )
+  horizon.add(waves)
   for (let i = 0; i < 50; i++) {
     const mountain = add(
-      root,
+      horizon,
       new T.ConeGeometry(20 + rand() * 38, 4 + rand() * 16, 7),
       basic(i % 2 ? '#34465b' : '#465364'),
       new V(rand() * 420 - 210, -3, -145 - rand() * 60),
@@ -116,7 +111,7 @@ function world() {
     batch([0.16, 0.56, 0.18], '#33404b', range(155, 2, x, 0.16))
     batch([0.26, 0.085, 0.26], '#ffb547', range(77, 4, x, 0.41))
   }
-  for (const x of [-3.99, 4.45]) batch([0.12, 0.037, 0.3], '#ffcb73', range(94, 3, x, 0.024))
+  for (const x of [-3.99, 4.45]) batch([0.12, 0.037, 0.3], '#ffcb73', range(116, 3, x, 0.024))
   for (const x of [-1.75, 2.8]) strip(x, 0.75, 0.003, '#293643')
   const glowCanvas = document.createElement('canvas')
   glowCanvas.width = glowCanvas.height = 96
@@ -129,8 +124,8 @@ function world() {
   ctx.fillRect(0, 0, 96, 96)
   const tex = new T.CanvasTexture(glowCanvas)
   const halo = new T.SpriteMaterial({ map: tex, blending: T.AdditiveBlending, depthWrite: false })
-  for (let i = 0; i < 14; i++) {
-    const p = at(i * 17 - 10, -4.6)
+  for (let i = 0; i < 25; i++) {
+    const p = at(i * 15 - 25, -4.6)
     box(root, [0.09, 6, 0.09], [p.x, 3, p.z], '#172635', true)
     box(root, [2.1, 0.08, 0.12], [p.x + 1, 6, p.z], '#27394b', true)
     box(root, [0.92, 0.08, 0.28], [p.x + 1.6, 5.92, p.z], '#ffda86', true)
@@ -227,33 +222,15 @@ function world() {
   )
   shadow.rotation.x = -Math.PI / 2
   shadow.scale.set(1.38, 2.53, 1)
-  const ring = add(root, new T.RingGeometry(3.1, 3.19, 48), basic('#55d6c2'), at(15, 2.8, 0.12))
-  ring.rotation.x = -Math.PI / 2
-  const pin = add(root, new T.SphereGeometry(0.42, 20, 12), basic('#ffb547'), at(15, 2.8, 2.8))
-  const tip = add(pin, new T.ConeGeometry(0.34, 0.85, 16), basic('#ffb547'), new V(0, -0.44, 0))
-  tip.rotation.z = Math.PI
-  const lines = [strip(2.65, 0.25, 0.08, '#55d6c2', -19, 15), strip(-7, 0.2, 0.08, '#ffb547', 5, 56)]
-  const turn = new T.CatmullRomCurve3([
-    at(5, -7, 0.13),
-    at(1, -6, 0.13),
-    at(1, -2, 0.13),
-    at(6, 0.4, 0.13),
-    at(15, 2.35, 0.13),
-  ])
-  lines.push(add(root, new T.TubeGeometry(turn, 40, 0.105, 8, false), basic('#ffb547')))
-  return { root, car, ring, pin, lines, tex }
+  return { root, car, tex, horizon }
 }
-function Drive({ paused, replay, onEnd }: Motion) {
+function Drive({ paused }: Motion) {
   const scene = useMemo(world, [])
   const { camera, invalidate, size, gl } = useThree()
   const progress = useRef(0)
   const travel = useRef(0)
   const distance = useRef(0)
   const steering = useRef(0)
-  useEffect(() => {
-    travel.current = 0
-    invalidate()
-  }, [replay, invalidate])
   // Demand rendering stops scheduling frames while paused. Wake it on resume.
   useEffect(() => {
     if (!paused) invalidate()
@@ -289,20 +266,18 @@ function Drive({ paused, replay, onEnd }: Motion) {
     const p = progress.current
     const rise = T.MathUtils.smoothstep(p, 0.07, 0.5)
     const high = T.MathUtils.smoothstep(p, 0.54, 1)
-    if (!paused && rise < 1 && travel.current < 14) {
-      travel.current = Math.min(14, travel.current + Math.min(dt, 0.05) * 1.35)
-      if (travel.current < 14) invalidate()
-      else onEnd(true)
+    if (!paused) {
+      travel.current += Math.min(dt, 0.08) * 3.6
+      invalidate()
     }
-    const d = T.MathUtils.lerp(travel.current, 15, rise)
-    const { car, ring, pin, lines } = scene
+    const d = travel.current % period
+    const { car, horizon } = scene
+    horizon.position.z = -d
     car.position.copy(carPoint(d))
-    distance.current = laneDistance(d)
+    distance.current = Math.floor(travel.current / period) * arc[arc.length - 1] + laneDistance(d)
     const heading = (s: number) => -Math.atan2(carPoint(s + 0.01).x - carPoint(s - 0.01).x, 0.02)
     car.rotation.y = heading(d)
     steering.current = Math.atan(2.51 * (heading(d + 0.5) - heading(d - 0.5)))
-    ring.visible = pin.visible = rise > 0.75
-    lines.forEach((m) => (m.visible = high > 0.04))
     camera.position.copy(at(d - 7.55 + 6 * rise, -1.15 + 3.35 * rise, 2.26 + 15 * rise + 23 * high))
     camera.lookAt(at(d + 3.5 - 3 * rise, 2.05, 0.99))
     const cam = camera as T.PerspectiveCamera
@@ -342,7 +317,12 @@ export default function Scene(props: Motion) {
       frameloop="demand"
       dpr={[1, 1.45]}
       camera={{ fov: 49, near: 0.1, far: 600 }}
-      gl={{ antialias: true, alpha: false, toneMapping: T.NoToneMapping, preserveDrawingBuffer: false }}
+      gl={{
+        antialias: true,
+        alpha: false,
+        toneMapping: T.NoToneMapping,
+        preserveDrawingBuffer: false,
+      }}
       fallback={<span />}
     >
       <fog attach="fog" args={['#a58178', 38, 210]} />
